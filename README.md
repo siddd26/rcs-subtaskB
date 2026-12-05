@@ -2,6 +2,8 @@
 
 A reproducible project for studying and preparing English, Italian, Dutch, and Farsi comments for hate-speech classification. The workflow begins with the supplied dataset's composition and annotations; local cleaning, EDA, and CPU baselines follow from those observations. Transformer fine-tuning with `FacebookAI/xlm-roberta-base` is reserved for Google Colab. No transformer model is downloaded or trained locally.
 
+Full dataset exploration tables and distributions: [EDA report](./reports/dataset_summary.md).
+
 ## Start with the data
 
 Before modeling, the four source TSVs were inspected for their schemas, language and source coverage, annotation categories, missing values, exact duplicates, repeated comments, and label distribution. The original files remain unchanged in `StereoQueerEval_training/` and are excluded from Git.
@@ -36,6 +38,8 @@ Run `python -m scripts.inspect_datasets` to print the source schemas and validat
 
 The classification target is binary: `0` = `NOT_HATE`, `1` = `HATE`. The long-term objective is one shared multilingual model across the four languages. The current local stage studies and prepares the data, builds CPU-only traditional baselines, and evaluates them with a held-out partition. XLM-RoBERTa tokenization and GPU fine-tuning are reserved for a later Colab stage.
 
+**Primary evaluation metric:** macro-F1 is used to rank validation results and select models, giving equal weight to HATE and NOT_HATE. Accuracy and class-specific precision, recall, and F1 are reported as supporting metrics; the held-out test set is reserved for final evaluation and never for tuning.
+
 ## Cleaning policy
 
 Cleaning is conservative: it collapses whitespace and trims edges into `clean_text`, while `text` retains each source comment exactly as read. It removes only exact duplicate full source rows and drops missing or whitespace-only comments. The current datasets contain no missing/empty comments or exact duplicate rows; the two Italian rows with the same comment text have distinct source IDs and are both retained. No language-specific Unicode, punctuation, casing, or emoji normalization is performed. Run `python -m scripts.clean_datasets`; it writes `data/processed/multilingual_cleaned.csv` and prints cleaning counts.
@@ -55,7 +59,7 @@ Shekar's [upstream documentation](https://github.com/amirivojdan/shekar) describ
 
 ## Exploratory data analysis
 
-Run `python -m scripts.run_eda` or use `notebooks/02_exploratory_data_analysis.ipynb`. The script writes aggregate statistics to `reports/dataset_summary.md` and separate language/label/length plots under `reports/figures/`. Vocabulary tables are computed separately by language and by language/label; no multilingual vocabulary chart is used.
+The researcher-facing [EDA report is here: `reports/dataset_summary.md`](./reports/dataset_summary.md). Run `python -m scripts.run_eda` or use `notebooks/02_exploratory_data_analysis.ipynb` to regenerate it. The script writes aggregate statistics and separate language/label/length plots under `reports/figures/`. Vocabulary tables are computed separately by language and by language/label; no multilingual vocabulary chart is used.
 
 On the current 7,727 rows, the EDA found 7,726 unique cleaned comments, one repeated comment row (same-language Italian records), and no cross-language repeated comments or conflicting duplicate labels. The 99th-percentile length threshold is 950.2 characters, with 78 rows above it. Candidate-review indicators flagged 322 rows with repeated punctuation, 127 with repeated characters, and 634 with at least two emojis. These are review signals only; the project does not automatically identify sarcasm. Candidate comments are saved locally under the Git-ignored `reports/error_analysis/`.
 
@@ -69,24 +73,24 @@ The current 7,727-row split contains 5,405 training rows (69.95%), 1,175 validat
 
 Run `python -m scripts.train_baselines` to train Logistic Regression, Linear SVM, and Complement Naive Bayes with both word unigram/bigram and character 3-5-gram TF-IDF features. Settings are in `configs/model_config.yaml`. Training uses only the training subset; model comparison is on the validation subset, and the test subset is not used for fitting or selection. Since the binary labels are close to balanced overall, no class weighting is enabled by default. Metrics include accuracy, HATE-positive precision/recall, macro-F1, confusion matrices, per-class scores, and per-language scores. Validation tables are written to `reports/results/baseline_validation.csv`; fitted pipelines are saved under `models/traditional/`. Both locations are Git-ignored. The executed notebook [03_traditional_ml_experiments.ipynb](./notebooks/03_traditional_ml_experiments.ipynb) preserves the validation outputs.
 
-Validation results for all six configurations are shown below. Precision and recall refer to the positive `HATE` class; macro-F1 averages both classes.
+Validation results for all six configurations are ranked by macro-F1 below. Macro-F1 averages both classes and is the primary model-selection metric; accuracy and HATE-class precision/recall are supplementary. Precision and recall refer to the positive `HATE` class.
 
-| Model | TF-IDF features | Accuracy | HATE precision | HATE recall | Macro-F1 |
+| Model | TF-IDF features | Macro-F1 | Accuracy | HATE precision | HATE recall |
 |---|---|---:|---:|---:|---:|
-| Logistic Regression | Character 3-5-grams | 0.7294 | 0.7367 | 0.7806 | 0.7255 |
-| Linear SVM | Character 3-5-grams | 0.7098 | 0.7309 | 0.7367 | 0.7074 |
-| Complement Naive Bayes | Character 3-5-grams | 0.6996 | 0.7340 | 0.7006 | 0.6984 |
-| Logistic Regression | Word unigrams/bigrams | 0.6953 | 0.7167 | 0.7257 | 0.6927 |
-| Complement Naive Bayes | Word unigrams/bigrams | 0.6885 | 0.7329 | 0.6708 | 0.6880 |
-| Linear SVM | Word unigrams/bigrams | 0.6834 | 0.7138 | 0.6959 | 0.6817 |
+| Logistic Regression | Character 3-5-grams | 0.7255 | 0.7294 | 0.7367 | 0.7806 |
+| Linear SVM | Character 3-5-grams | 0.7074 | 0.7098 | 0.7309 | 0.7367 |
+| Complement Naive Bayes | Character 3-5-grams | 0.6984 | 0.6996 | 0.7340 | 0.7006 |
+| Logistic Regression | Word unigrams/bigrams | 0.6927 | 0.6953 | 0.7167 | 0.7257 |
+| Complement Naive Bayes | Word unigrams/bigrams | 0.6880 | 0.6885 | 0.7329 | 0.6708 |
+| Linear SVM | Word unigrams/bigrams | 0.6817 | 0.6834 | 0.7138 | 0.6959 |
 
-On the current validation split, character TF-IDF Logistic Regression is the leading candidate among these six configurations (accuracy 0.7294, HATE precision 0.7367, HATE recall 0.7806, macro-F1 0.7255). It is only a validation result and is not a final test-set estimate. Farsi validation metrics are based on 15 comments and should be treated as highly uncertain.
+On the current validation split, character TF-IDF Logistic Regression is the leading candidate among these six configurations (macro-F1 0.7255, accuracy 0.7294, HATE precision 0.7367, HATE recall 0.7806). It is only a validation result and is not a final test-set estimate. Farsi validation metrics are based on 15 comments and should be treated as highly uncertain.
 
 ## Final evaluation and error analysis
 
-Run `python -m scripts.evaluate_models` after training baselines. The script selects the highest overall validation macro-F1, loads that already-fitted model, and evaluates it once on the held-out test data. It writes overall and per-language metrics, confusion matrices, and per-class scores to `reports/results/test_metrics.csv`, and creates the researcher-facing aggregate report [reports/model_results.md](./reports/model_results.md) with validation comparisons and held-out test results. Test predictions and separate false-positive, false-negative, correct-hate, and correct-non-hate CSVs are exported to `reports/error_analysis/`. The exports preserve original and processed text and include prediction confidence when the model exposes probabilities. These row-level result and comment-containing files are local-only and Git-ignored.
+Run `python -m scripts.evaluate_models` after training baselines. The script selects the highest overall validation macro-F1, loads that already-fitted model, and evaluates it once on the held-out test data. It writes overall and per-language metrics, confusion matrices, and per-class scores to `reports/results/test_metrics.csv`, and creates the researcher-facing aggregate report [reports/results/model_evaluation.md](./reports/results/model_evaluation.md) with validation comparisons and held-out test results. That Markdown report is tracked; the detailed metric CSVs, test predictions, and separate false-positive, false-negative, correct-hate, and correct-non-hate CSVs are Git-ignored. The comment-containing exports preserve original and processed text and include prediction confidence when the model exposes probabilities.
 
-The validation-selected character TF-IDF Logistic Regression scored 0.7010 accuracy and 0.7005 macro-F1 overall on the held-out test set (HATE precision 0.6635, recall 0.7681). Per-language test macro-F1 was 0.7127 English, 0.7030 Italian, 0.6929 Dutch, and 0.3778 Farsi. The Farsi result uses only 14 comments (8 NOT_HATE and 6 HATE) and is highly uncertain; it should not be read as reliable Farsi performance. These are measured results for this split, not a claim of generalization to other datasets. `notebooks/04_error_analysis.ipynb` supports local manual review of exported errors. Sarcasm remains an analysis focus, not a completed model capability.
+The validation-selected character TF-IDF Logistic Regression scored 0.7005 macro-F1 and 0.7010 accuracy overall on the held-out test set (HATE precision 0.6635, recall 0.7681). Per-language test macro-F1 was 0.7127 English, 0.7030 Italian, 0.6929 Dutch, and 0.3778 Farsi. The Farsi result uses only 14 comments (8 NOT_HATE and 6 HATE) and is highly uncertain; it should not be read as reliable Farsi performance. These are measured results for this split, not a claim of generalization to other datasets. `notebooks/04_error_analysis.ipynb` supports local manual review of exported errors. Sarcasm remains an analysis focus, not a completed model capability.
 
 ## Google Colab data export
 
@@ -156,8 +160,9 @@ src/
 scripts/{inspect_datasets,clean_datasets,preprocess_text,run_eda,split_dataset,train_baselines,evaluate_models,export_for_colab}.py
 configs/{datasets,preprocessing,split_config,model_config}.yaml
 configs/abbreviation_dictionaries/{english,italian,dutch,farsi}.json
-reports/{figures,results,error_analysis}/  Generated results and review files are Git-ignored
-reports/{preprocessing_comparison,dataset_summary,split_report,model_results}.md
+reports/{figures,results,error_analysis}/  Generated files; only aggregate model evaluation Markdown is tracked
+reports/{preprocessing_comparison,dataset_summary,split_report}.md
+reports/results/model_evaluation.md
 reports/figures/{language_distribution,labels_by_language,lengths_by_language,lengths_by_label}.png  Local generated outputs
 tests/{test_data_loading,test_data_validation,test_label_mapping,test_combine_datasets,test_cleaning,test_preprocessing,test_emoji_processing,test_abbreviation_expansion,test_spelling_normalisation,test_splitting,test_baselines,test_evaluation,test_export_for_colab}.py
 StereoQueerEval_training/  Original supplied TSV files (local only)

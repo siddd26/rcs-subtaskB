@@ -24,6 +24,8 @@ def test_evaluation_report_contains_structured_metrics_and_dynamic_support():
                 "precision": 0.7,
                 "recall": 0.8,
                 "macro_f1": 0.72,
+                "f1_class_0": 0.7,
+                "f1_class_1": 0.74,
                 "support_class_0": 8,
                 "support_class_1": 7,
             },
@@ -34,6 +36,8 @@ def test_evaluation_report_contains_structured_metrics_and_dynamic_support():
                 "precision": 0.6,
                 "recall": 0.7,
                 "macro_f1": 0.58,
+                "f1_class_0": 0.5,
+                "f1_class_1": 0.66,
                 "support_class_0": 2,
                 "support_class_1": 3,
             },
@@ -55,6 +59,11 @@ def test_evaluation_report_contains_structured_metrics_and_dynamic_support():
     assert "## Per-language validation metrics" in report
     assert "## Held-out test per-class metrics" in report
     assert "## Held-out test confusion matrices" in report
+    assert "| TF-IDF features | Macro-F1 | Accuracy |" in report
+    assert (
+        "| Language | Model | Rows | Macro-F1 | NOT_HATE F1 | HATE F1 |"
+        in report
+    )
     assert "Farsi has 5 validation comments" in report
     assert "Farsi test subset has only 2 comments" in report
     assert "| fa | 1 | 0 | 0 | 1 |" in report
