@@ -67,7 +67,7 @@ The current 7,727-row split contains 5,405 training rows (69.95%), 1,175 validat
 
 ## Traditional CPU baselines
 
-Run `python -m scripts.train_baselines` to train Logistic Regression, Linear SVM, and Complement Naive Bayes with both word unigram/bigram and character 3-5-gram TF-IDF features. Settings are in `configs/model_config.yaml`. Training uses only the training subset; model comparison is on the validation subset, and the test subset is not used for fitting or selection. Since the binary labels are close to balanced overall, no class weighting is enabled by default. Metrics include accuracy, HATE-positive precision/recall, macro-F1, confusion matrices, per-class scores, and per-language scores. Validation tables are written to `reports/results/baseline_validation.csv`; fitted pipelines are saved under `models/traditional/`. Both locations are Git-ignored.
+Run `python -m scripts.train_baselines` to train Logistic Regression, Linear SVM, and Complement Naive Bayes with both word unigram/bigram and character 3-5-gram TF-IDF features. Settings are in `configs/model_config.yaml`. Training uses only the training subset; model comparison is on the validation subset, and the test subset is not used for fitting or selection. Since the binary labels are close to balanced overall, no class weighting is enabled by default. Metrics include accuracy, HATE-positive precision/recall, macro-F1, confusion matrices, per-class scores, and per-language scores. Validation tables are written to `reports/results/baseline_validation.csv`; fitted pipelines are saved under `models/traditional/`. Both locations are Git-ignored. The executed notebook [03_traditional_ml_experiments.ipynb](./notebooks/03_traditional_ml_experiments.ipynb) preserves the validation outputs.
 
 Validation results for all six configurations are shown below. Precision and recall refer to the positive `HATE` class; macro-F1 averages both classes.
 
@@ -84,7 +84,7 @@ On the current validation split, character TF-IDF Logistic Regression is the lea
 
 ## Final evaluation and error analysis
 
-Run `python -m scripts.evaluate_models` after training baselines. The script selects the highest overall validation macro-F1, loads that already-fitted model, and evaluates it once on the held-out test data. It writes overall and per-language accuracy, HATE precision/recall, macro-F1, confusion matrices, and per-class scores to `reports/results/test_metrics.csv`; a summary is written to `reports/results/model_evaluation.md`. Test predictions and separate false-positive, false-negative, correct-hate, and correct-non-hate CSVs are exported to `reports/error_analysis/`. The exports preserve original and processed text and include prediction confidence when the model exposes probabilities. These result and comment-containing files are local-only and Git-ignored.
+Run `python -m scripts.evaluate_models` after training baselines. The script selects the highest overall validation macro-F1, loads that already-fitted model, and evaluates it once on the held-out test data. It writes overall and per-language metrics, confusion matrices, and per-class scores to `reports/results/test_metrics.csv`, and creates the researcher-facing aggregate report [reports/model_results.md](./reports/model_results.md) with validation comparisons and held-out test results. Test predictions and separate false-positive, false-negative, correct-hate, and correct-non-hate CSVs are exported to `reports/error_analysis/`. The exports preserve original and processed text and include prediction confidence when the model exposes probabilities. These row-level result and comment-containing files are local-only and Git-ignored.
 
 The validation-selected character TF-IDF Logistic Regression scored 0.7010 accuracy and 0.7005 macro-F1 overall on the held-out test set (HATE precision 0.6635, recall 0.7681). Per-language test macro-F1 was 0.7127 English, 0.7030 Italian, 0.6929 Dutch, and 0.3778 Farsi. The Farsi result uses only 14 comments (8 NOT_HATE and 6 HATE) and is highly uncertain; it should not be read as reliable Farsi performance. These are measured results for this split, not a claim of generalization to other datasets. `notebooks/04_error_analysis.ipynb` supports local manual review of exported errors. Sarcasm remains an analysis focus, not a completed model capability.
 
@@ -157,7 +157,7 @@ scripts/{inspect_datasets,clean_datasets,preprocess_text,run_eda,split_dataset,t
 configs/{datasets,preprocessing,split_config,model_config}.yaml
 configs/abbreviation_dictionaries/{english,italian,dutch,farsi}.json
 reports/{figures,results,error_analysis}/  Generated results and review files are Git-ignored
-reports/{preprocessing_comparison,dataset_summary,split_report}.md
+reports/{preprocessing_comparison,dataset_summary,split_report,model_results}.md
 reports/figures/{language_distribution,labels_by_language,lengths_by_language,lengths_by_label}.png  Local generated outputs
 tests/{test_data_loading,test_data_validation,test_label_mapping,test_combine_datasets,test_cleaning,test_preprocessing,test_emoji_processing,test_abbreviation_expansion,test_spelling_normalisation,test_splitting,test_baselines,test_evaluation,test_export_for_colab}.py
 StereoQueerEval_training/  Original supplied TSV files (local only)
