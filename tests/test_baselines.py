@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from scripts.train_baselines import attach_model_text
+from src.data.prepare_training_data import attach_model_text
 from src.evaluation.metrics import classification_metrics, metrics_by_language
 from src.models.traditional_models import build_experiments
 

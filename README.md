@@ -67,6 +67,18 @@ Run `python -m scripts.evaluate_models` after training baselines. The script sel
 
 The validation-selected character TF-IDF Logistic Regression scored 0.7010 accuracy and 0.7005 macro-F1 overall on the held-out test set (HATE precision 0.6635, recall 0.7681). Per-language test macro-F1 was 0.7127 English, 0.7030 Italian, 0.6929 Dutch, and 0.3778 Farsi. The Farsi result uses only 14 comments (8 NOT_HATE and 6 HATE) and is highly uncertain; it should not be read as reliable Farsi performance. These are measured results for this split, not a claim of generalization to other datasets. `notebooks/04_error_analysis.ipynb` supports local manual review of exported errors. Sarcasm remains an analysis focus, not a completed model capability.
 
+## Google Colab data export
+
+The local export contains only the prepared rows and split labels; it does not tokenize text or train/download a Transformer. Generate it after cleaning and preprocessing, and after creating the stable split:
+
+```powershell
+python -m scripts.preprocess_text
+python -m scripts.split_dataset
+python -m scripts.export_for_colab
+```
+
+Upload `data/processed/multilingual_colab.csv` to your Google Drive or directly to a Colab session. The CSV has `text`, `clean_text`, `model_text`, `label`, `language`, `source_dataset`, and `split` columns. In Colab, use `model_text` as input, `label` as the binary target, and preserve the provided `train`/`validation`/`test` assignments. Do not re-split the data or use test labels for tuning. The future GPU stage may tokenize and fine-tune `FacebookAI/xlm-roberta-base` in Colab; PyTorch and Transformers remain absent from the local requirements, and no Transformer weights are downloaded locally.
+
 ## Setup (Windows / VS Code)
 
 The project uses the `.venv` virtual environment in the repository root. To recreate it:
@@ -100,7 +112,7 @@ The pinned local dependencies cover data processing (`pandas`, `numpy`), conserv
 
 ## Current status
 
-Stages 1 through 8 are complete: project setup, data loading/validation/combination, conservative cleaning, configurable multilingual preprocessing, EDA, reproducible group-aware splitting, CPU TF-IDF baselines, and held-out evaluation/error analysis are implemented and tested. Colab export remains.
+Stages 1 through 9 are complete: project setup, data loading/validation/combination, conservative cleaning, configurable multilingual preprocessing, EDA, reproducible group-aware splitting, CPU TF-IDF baselines, held-out evaluation/error analysis, and Colab data export are implemented and tested. Transformer fine-tuning remains intentionally reserved for a future Colab GPU session.
 
 ## Project layout
 
@@ -112,23 +124,24 @@ data/
   processed/multilingual_cleaned.csv  Generated locally; ignored by Git
   processed/multilingual_preprocessed.csv  Generated locally; ignored by Git
   processed/multilingual_split.csv  Generated locally; ignored by Git
+  processed/multilingual_colab.csv  Generated locally; ignored by Git
   README.md
-notebooks/{02_exploratory_data_analysis,04_error_analysis}.ipynb
+notebooks/{01_dataset_inspection,02_exploratory_data_analysis,03_traditional_ml_experiments,04_error_analysis}.ipynb
 src/
-  data/{load_data,validate_data,combine_datasets}.py
+  data/{load_data,validate_data,combine_datasets,splitting,prepare_training_data}.py
   preprocessing/{label_mapping,cleaning,emoji_processing,spelling_normalisation,abbreviation_expansion,text_preprocessing}.py
   visualization/
   models/
     traditional/  Local fitted pipelines; ignored by Git
   evaluation/{metrics,error_analysis}.py
   utils/
-scripts/{inspect_datasets,clean_datasets,preprocess_text,run_eda,split_dataset,train_baselines,evaluate_models}.py
+scripts/{inspect_datasets,clean_datasets,preprocess_text,run_eda,split_dataset,train_baselines,evaluate_models,export_for_colab}.py
 configs/{datasets,preprocessing,split_config,model_config}.yaml
 configs/abbreviation_dictionaries/{english,italian,dutch,farsi}.json
 reports/{figures,results,error_analysis}/  Generated results and review files are Git-ignored
 reports/{initial_dataset_inspection,cleaning_report,preprocessing_comparison,dataset_summary,split_report}.md
 reports/figures/{language_distribution,labels_by_language,lengths_by_language,lengths_by_label}.png  Local generated outputs
-tests/{test_data_loading,test_data_validation,test_label_mapping,test_combine_datasets,test_cleaning,test_preprocessing,test_emoji_processing,test_abbreviation_expansion,test_spelling_normalisation,test_splitting,test_baselines,test_evaluation}.py
+tests/{test_data_loading,test_data_validation,test_label_mapping,test_combine_datasets,test_cleaning,test_preprocessing,test_emoji_processing,test_abbreviation_expansion,test_spelling_normalisation,test_splitting,test_baselines,test_evaluation,test_export_for_colab}.py
 StereoQueerEval_training/  Original supplied TSV files (local only)
 ```
 

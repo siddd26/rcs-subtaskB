@@ -7,14 +7,14 @@ from typing import Any, Optional, Sequence
 import joblib
 import numpy as np
 import pandas as pd
-import yaml
 
+from src.data.prepare_training_data import attach_model_text
 from src.evaluation.error_analysis import (
     build_prediction_frame,
     write_error_analysis,
 )
 from src.evaluation.metrics import metrics_by_language
-from scripts.train_baselines import attach_model_text, load_config
+from scripts.train_baselines import load_config
 
 
 ROOT = Path(__file__).resolve().parents[1]
