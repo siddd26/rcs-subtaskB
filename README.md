@@ -69,6 +69,17 @@ The current 7,727-row split contains 5,405 training rows (69.95%), 1,175 validat
 
 Run `python -m scripts.train_baselines` to train Logistic Regression, Linear SVM, and Complement Naive Bayes with both word unigram/bigram and character 3-5-gram TF-IDF features. Settings are in `configs/model_config.yaml`. Training uses only the training subset; model comparison is on the validation subset, and the test subset is not used for fitting or selection. Since the binary labels are close to balanced overall, no class weighting is enabled by default. Metrics include accuracy, HATE-positive precision/recall, macro-F1, confusion matrices, per-class scores, and per-language scores. Validation tables are written to `reports/results/baseline_validation.csv`; fitted pipelines are saved under `models/traditional/`. Both locations are Git-ignored.
 
+Validation results for all six configurations are shown below. Precision and recall refer to the positive `HATE` class; macro-F1 averages both classes.
+
+| Model | TF-IDF features | Accuracy | HATE precision | HATE recall | Macro-F1 |
+|---|---|---:|---:|---:|---:|
+| Logistic Regression | Character 3-5-grams | 0.7294 | 0.7367 | 0.7806 | 0.7255 |
+| Linear SVM | Character 3-5-grams | 0.7098 | 0.7309 | 0.7367 | 0.7074 |
+| Complement Naive Bayes | Character 3-5-grams | 0.6996 | 0.7340 | 0.7006 | 0.6984 |
+| Logistic Regression | Word unigrams/bigrams | 0.6953 | 0.7167 | 0.7257 | 0.6927 |
+| Complement Naive Bayes | Word unigrams/bigrams | 0.6885 | 0.7329 | 0.6708 | 0.6880 |
+| Linear SVM | Word unigrams/bigrams | 0.6834 | 0.7138 | 0.6959 | 0.6817 |
+
 On the current validation split, character TF-IDF Logistic Regression is the leading candidate among these six configurations (accuracy 0.7294, HATE precision 0.7367, HATE recall 0.7806, macro-F1 0.7255). It is only a validation result and is not a final test-set estimate. Farsi validation metrics are based on 15 comments and should be treated as highly uncertain.
 
 ## Final evaluation and error analysis
