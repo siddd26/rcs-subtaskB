@@ -8,6 +8,9 @@ data:
 output:
   validation_results: reports/results/baseline_validation.csv
   model_directory: models/traditional
+  test_metrics: reports/results/test_metrics.csv
+  evaluation_report: reports/results/model_evaluation.md
+  prediction_directory: reports/error_analysis
 
 vectorizers:
   word:
