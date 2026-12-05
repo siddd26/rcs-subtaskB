@@ -11,7 +11,6 @@ from src.data.validate_data import validate_source_dataset
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "configs" / "datasets.yaml"
-REPORT_PATH = ROOT / "reports" / "initial_dataset_inspection.md"
 COMBINED_PATH = ROOT / "data" / "interim" / "multilingual_combined.csv"
 
 
@@ -90,14 +89,9 @@ def main() -> None:
     combined = combine_datasets(datasets, config)
 
     COMBINED_PATH.parent.mkdir(parents=True, exist_ok=True)
-    REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     combined.to_csv(COMBINED_PATH, index=False, encoding="utf-8")
-    REPORT_PATH.write_text(
-        build_report(summaries, combined, config["binary_label_names"]),
-        encoding="utf-8",
-    )
     print(f"Combined {len(combined)} rows -> {COMBINED_PATH}")
-    print(f"Inspection report -> {REPORT_PATH}")
+    print(build_report(summaries, combined, config["binary_label_names"]))
 
 
 if __name__ == "__main__":
