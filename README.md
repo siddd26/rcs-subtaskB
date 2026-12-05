@@ -1,34 +1,44 @@
 # Multilingual Hate Speech Detection
 
-A reproducible local workflow for inspecting and preparing English, Italian, Dutch, and Farsi comments for hate-speech classification. Traditional machine-learning baselines and data analysis will run locally; transformer fine-tuning with `FacebookAI/xlm-roberta-base` is reserved for Google Colab. No transformer model is downloaded or trained locally.
+A reproducible project for studying and preparing English, Italian, Dutch, and Farsi comments for hate-speech classification. The workflow begins with the supplied dataset's composition and annotations; local cleaning, EDA, and CPU baselines follow from those observations. Transformer fine-tuning with `FacebookAI/xlm-roberta-base` is reserved for Google Colab. No transformer model is downloaded or trained locally.
 
-## Classification objective
+## Start with the data
 
-The target task is binary classification:
+Before modeling, the four source TSVs were inspected for their schemas, language and source coverage, annotation categories, missing values, exact duplicates, repeated comments, and label distribution. The original files remain unchanged in `StereoQueerEval_training/` and are excluded from Git.
 
-- `0` = `NOT_HATE`
-- `1` = `HATE`
-
-The source files contain a three-valued `hate_speech` annotation (`no`, `yes_explicit`, `yes_implicit`) and a separate binary `stereotype` annotation. For the binary hate-speech task, `no` maps to `0`, while both `yes_explicit` and `yes_implicit` map to `1`; the two affirmative hate categories are combined. This explicit mapping is in `configs/datasets.yaml`. The separate `stereotype` field is not used as the hate-speech label, and the original source annotations remain unchanged.
-
-## Dataset inspection
-
-The original TSV files are in `StereoQueerEval_training/` and are preserved in place. Initial inspection found these schemas in all four files:
+All four files share these columns:
 
 `StereoQueerEval_id`, `yt_title`, `yt_description`, `yt_comment`, `stereotype`, `hate_speech`, `target`.
 
-| File | Split indicated by filename | Rows | `hate_speech` counts |
-|---|---:|---:|---|
-| `StereoQueerEval_EN_training.tsv` | training | 2,989 | `no`: 1,407; `yes_explicit`: 810; `yes_implicit`: 772 |
-| `StereoQueerEval_IT_training.tsv` | training | 2,400 | `no`: 1,160; `yes_explicit`: 659; `yes_implicit`: 581 |
-| `StereoQueerEval_NL_training.tsv` | training | 2,238 | `no`: 1,127; `yes_explicit`: 624; `yes_implicit`: 487 |
-| `StereoQueerEval_FA_development.tsv` | development | 100 | `no`: 53; `yes_explicit`: 30; `yes_implicit`: 17 |
+The comments are associated with YouTube video titles and descriptions. The source filenames identify English, Italian, and Dutch as training data, while the much smaller Farsi file is marked development data.
 
-These are observed row counts, not assumptions from the approximate project description. No missing cells or exact duplicate rows were observed in the initial inspection. The Italian file contains one repeated `yt_comment` value. These files are local-only and excluded from Git.
+| Source file | Source split | Rows | `no` | `yes_explicit` | `yes_implicit` |
+|---|---|---:|---:|---:|---:|
+| `StereoQueerEval_EN_training.tsv` | training | 2,989 | 1,407 | 810 | 772 |
+| `StereoQueerEval_IT_training.tsv` | training | 2,400 | 1,160 | 659 | 581 |
+| `StereoQueerEval_NL_training.tsv` | training | 2,238 | 1,127 | 624 | 487 |
+| `StereoQueerEval_FA_development.tsv` | development | 100 | 53 | 30 | 17 |
 
-The combined interim dataset contains 7,727 rows with the schema `text`, `label`, `language`, `source_dataset`. Its binary counts are 3,747 `NOT_HATE` and 3,980 `HATE`. `reports/initial_dataset_inspection.md` is generated from the source TSVs and contains the per-file validation and label counts. The combined CSV is local output and is ignored by Git.
+These are observed counts from the files, not estimates based on the project description. The source `hate_speech` labels are `no`, `yes_explicit`, and `yes_implicit`; `stereotype` is a separate annotation and is not substituted for the hate-speech label. The configured binary mapping is `no` → `0` (`NOT_HATE`) and both affirmative hate categories → `1` (`HATE`). The original annotations remain unchanged.
 
-Cleaning is conservative: it collapses whitespace and trims edges into `clean_text`, while `text` retains each source comment exactly as read. It removes only exact duplicate full source rows and drops missing or whitespace-only comments. The current datasets contain no missing/empty comments or exact duplicate rows; the two Italian rows with the same comment text have distinct source IDs and are both retained. No language-specific Unicode, punctuation, casing, or emoji normalization is performed. Run it with `python -m scripts.clean_datasets`; it writes `data/processed/multilingual_cleaned.csv` and `reports/cleaning_report.md`.
+## What the initial analysis found
+
+- The four sources contain 7,727 comments: English 2,989 (38.7%), Italian 2,400 (31.1%), Dutch 2,238 (29.0%), and Farsi 100 (1.3%). This is a strongly uneven language distribution.
+- After the explicit mapping, the combined data contains 3,747 `NOT_HATE` comments (48.5%) and 3,980 `HATE` comments (51.5%).
+- Initial validation found no missing cells or exact duplicate source rows. There is one repeated Italian comment text; its two records have distinct source IDs, so both are retained. The EDA found 7,726 unique cleaned comments and no cross-language repeated comments or repeated-text label conflicts.
+- Comment lengths are long-tailed: 78 rows exceed the 99th-percentile threshold of 950.2 characters. Review indicators flagged 322 rows with repeated punctuation, 127 with repeated characters, and 634 with at least two emojis. These counts describe patterns to inspect; they do not label comments as sarcastic.
+- The Farsi source has only 100 comments and is marked development in the original filename. It contributes 14 rows to the project's generated test partition, which is not enough for reliable Farsi-only evaluation. Report that uncertainty rather than treating the result as conclusive.
+- Comments may rely on video context, irony, emojis, slang, or indirect phrasing. Text-only classification and the current dataset do not establish sarcasm detection as a capability.
+
+The full schema and validation counts are generated in `reports/initial_dataset_inspection.md`; computed EDA tables and plots are described below. The combined interim dataset has the unified schema `text`, `label`, `language`, `source_dataset` and is ignored by Git.
+
+## Project objective and scope
+
+The classification target is binary: `0` = `NOT_HATE`, `1` = `HATE`. The long-term objective is one shared multilingual model across the four languages. The current local stage studies and prepares the data, builds CPU-only traditional baselines, and evaluates them with a held-out partition. XLM-RoBERTa tokenization and GPU fine-tuning are reserved for a later Colab stage.
+
+## Cleaning policy
+
+Cleaning is conservative: it collapses whitespace and trims edges into `clean_text`, while `text` retains each source comment exactly as read. It removes only exact duplicate full source rows and drops missing or whitespace-only comments. The current datasets contain no missing/empty comments or exact duplicate rows; the two Italian rows with the same comment text have distinct source IDs and are both retained. No language-specific Unicode, punctuation, casing, or emoji normalization is performed. Run `python -m scripts.clean_datasets`; it writes `data/processed/multilingual_cleaned.csv` and `reports/cleaning_report.md`.
 
 ## Multilingual preprocessing
 
