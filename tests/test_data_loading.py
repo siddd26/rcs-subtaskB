@@ -21,3 +21,10 @@ def test_read_dataset_rejects_unsupported_format(tmp_path):
 
     with pytest.raises(ValueError, match="Unsupported dataset format"):
         read_dataset(path)
+
+
+def test_read_dataset_preserves_text_that_looks_like_a_null_token(tmp_path):
+    path = tmp_path / "sample.csv"
+    path.write_text("text,label\nNA,no\n", encoding="utf-8")
+
+    assert read_dataset(path).loc[0, "text"] == "NA"
