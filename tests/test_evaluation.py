@@ -2,11 +2,62 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from scripts.evaluate_models import predict_with_confidence, select_best_model
+from scripts.evaluate_models import (
+    build_evaluation_report,
+    predict_with_confidence,
+    select_best_model,
+)
 from src.evaluation.error_analysis import (
     build_prediction_frame,
     categorize_predictions,
 )
+from src.evaluation.metrics import classification_metrics
+
+
+def test_evaluation_report_contains_structured_metrics_and_dynamic_support():
+    validation = pd.DataFrame(
+        [
+            {
+                "model": "logistic_regression_character",
+                "language": "overall",
+                "accuracy": 0.7,
+                "precision": 0.7,
+                "recall": 0.8,
+                "macro_f1": 0.72,
+                "support_class_0": 8,
+                "support_class_1": 7,
+            },
+            {
+                "model": "logistic_regression_character",
+                "language": "fa",
+                "accuracy": 0.6,
+                "precision": 0.6,
+                "recall": 0.7,
+                "macro_f1": 0.58,
+                "support_class_0": 2,
+                "support_class_1": 3,
+            },
+        ]
+    )
+    metrics = {
+        "overall": classification_metrics([0, 0, 1, 1], [0, 1, 1, 0]),
+        "fa": classification_metrics([0, 1], [0, 1]),
+    }
+
+    report = build_evaluation_report(
+        "logistic_regression_character",
+        0.72,
+        validation,
+        metrics,
+    )
+
+    assert "## Validation comparison" in report
+    assert "## Per-language validation metrics" in report
+    assert "## Held-out test per-class metrics" in report
+    assert "## Held-out test confusion matrices" in report
+    assert "Farsi has 5 validation comments" in report
+    assert "Farsi test subset has only 2 comments" in report
+    assert "| fa | 1 | 0 | 0 | 1 |" in report
 
 
 def test_model_selection_uses_overall_validation_macro_f1_only():
