@@ -1,0 +1,35 @@
+random_seed: 42
+
+data:
+  split_path: data/processed/multilingual_split.csv
+  preprocessed_path: data/processed/multilingual_preprocessed.csv
+  text_column: model_text
+
+output:
+  validation_results: reports/results/baseline_validation.csv
+  model_directory: models/traditional
+
+vectorizers:
+  word:
+    analyzer: word
+    ngram_range: [1, 2]
+    min_df: 2
+    max_features: 150000
+    sublinear_tf: true
+  character:
+    analyzer: char
+    ngram_range: [3, 5]
+    min_df: 2
+    max_features: 200000
+    sublinear_tf: true
+
+models:
+  logistic_regression:
+    C: 1.0
+    max_iter: 1000
+    class_weight: null
+  linear_svm:
+    C: 1.0
+    class_weight: null
+  complement_nb:
+    alpha: 0.5
