@@ -80,22 +80,106 @@ def _metric_rows(
 def build_evaluation_report(
     model_name: str,
     validation_macro_f1: float,
+    validation_results: pd.DataFrame,
     metrics: dict[str, dict[str, Any]],
 ) -> str:
-    """Render the selected model's measured test metrics and limitations."""
+    """Render aggregate validation and test results for research review."""
     overall = metrics["overall"]
+    validation_languages = validation_results.loc[
+        validation_results["language"] != "overall"
+    ].copy()
+    validation_languages["rows"] = (
+        validation_languages["support_class_0"]
+        + validation_languages["support_class_1"]
+    )
+    farsi_validation_support = validation_languages.loc[
+        validation_languages["language"] == "fa",
+        ["support_class_0", "support_class_1"],
+    ].drop_duplicates()
+    if len(farsi_validation_support) > 1:
+        raise ValueError("Farsi validation support differs between baseline models")
+    if farsi_validation_support.empty:
+        farsi_validation_rows = 0
+    else:
+        farsi_validation_rows = int(farsi_validation_support.sum(axis=1).iloc[0])
+    farsi_test = metrics.get("fa")
+    if farsi_test is None:
+        farsi_limitation = "No Farsi test subset is present in this evaluation."
+    else:
+        farsi_test_rows = farsi_test["support_class_0"] + farsi_test["support_class_1"]
+        farsi_limitation = (
+            f"The Farsi test subset has only {farsi_test_rows} comments "
+            f"({farsi_test['support_class_0']} NOT_HATE and "
+            f"{farsi_test['support_class_1']} HATE); its score is highly uncertain "
+            "and is not reliable standalone evidence of Farsi performance."
+        )
     lines = [
-        "# Held-out test evaluation",
+        "# Traditional baseline results",
         "",
-        f"- Model selected using validation macro-F1: `{model_name}`",
-        f"- Validation macro-F1: {validation_macro_f1:.4f}",
-        "- The test split was not used for model selection or fitting.",
+        "Six CPU TF-IDF baselines were fit on the training split and compared on "
+        "validation data. The highest overall validation macro-F1 selected the "
+        "candidate evaluated once on the held-out test split. The test split was "
+        "not used for fitting or model selection.",
         "",
-        "## Test metrics",
+        "HATE precision and recall use HATE (label 1) as the positive class. "
+        "Macro-F1 is the unweighted mean of the per-class F1 scores.",
         "",
-        "| Language | Rows | Accuracy | HATE precision | HATE recall | Macro-F1 |",
-        "|---|---:|---:|---:|---:|---:|",
+        "## Validation comparison",
+        "",
+        "| Model | TF-IDF features | Accuracy | HATE precision | HATE recall | Macro-F1 |",
+        "|---|---|---:|---:|---:|---:|",
     ]
+    validation_overall = validation_results.loc[
+        validation_results["language"] == "overall"
+    ].sort_values(["macro_f1", "model"], ascending=[False, True])
+    model_names = {
+        "logistic_regression": "Logistic Regression",
+        "linear_svm": "Linear SVM",
+        "complement_nb": "Complement Naive Bayes",
+    }
+    for row in validation_overall.itertuples(index=False):
+        base_name, feature_name = row.model.rsplit("_", maxsplit=1)
+        feature_label = {
+            "word": "Word unigrams/bigrams",
+            "character": "Character 3-5-grams",
+        }[feature_name]
+        lines.append(
+            f"| {model_names[base_name]} | {feature_label} | {row.accuracy:.4f} "
+            f"| {row.precision:.4f} | {row.recall:.4f} | {row.macro_f1:.4f} |"
+        )
+    lines.extend(
+        [
+            "",
+            f"Selected model: `{model_name}` (validation macro-F1 "
+            f"{validation_macro_f1:.4f}). Per-language validation scores are "
+            f"reported below; Farsi has {farsi_validation_rows} validation comments.",
+            "",
+            "## Per-language validation metrics",
+            "",
+            "| Language | Model | Rows | Accuracy | HATE precision | HATE recall | Macro-F1 |",
+            "|---|---|---:|---:|---:|---:|---:|",
+        ]
+    )
+    validation_languages = validation_languages.sort_values(
+        ["language", "macro_f1", "model"],
+        ascending=[True, False, True],
+    )
+    for row in validation_languages.itertuples(index=False):
+        base_name, feature_name = row.model.rsplit("_", maxsplit=1)
+        lines.append(
+            f"| {row.language} | {model_names[base_name]} "
+            f"({feature_name}) | {row.rows} | {row.accuracy:.4f} "
+            f"| {row.precision:.4f} | {row.recall:.4f} | {row.macro_f1:.4f} |"
+        )
+    lines.extend(
+        [
+            "",
+            "## Held-out test metrics",
+            "",
+            "| Language | Rows | Accuracy | HATE precision | HATE recall | Macro-F1 |",
+            "|---|---:|---:|---:|---:|---:|",
+        ]
+    )
     for language, values in metrics.items():
         rows = values["support_class_0"] + values["support_class_1"]
         lines.append(
@@ -106,18 +190,52 @@ def build_evaluation_report(
     lines.extend(
         [
             "",
-            "Confusion matrices and per-class precision, recall, F1, and support "
-            "are recorded in `test_metrics.csv`.",
+            "## Held-out test per-class metrics",
+            "",
+            "| Language | Class | Precision | Recall | F1 | Support |",
+            "|---|---|---:|---:|---:|---:|",
+        ]
+    )
+    for language, values in metrics.items():
+        for label, class_name in ((0, "NOT_HATE"), (1, "HATE")):
+            lines.append(
+                f"| {language} | {class_name} "
+                f"| {values[f'precision_class_{label}']:.4f} "
+                f"| {values[f'recall_class_{label}']:.4f} "
+                f"| {values[f'f1_class_{label}']:.4f} "
+                f"| {values[f'support_class_{label}']} |"
+            )
+    lines.extend(
+        [
+            "",
+            "## Held-out test confusion matrices",
+            "",
+            "Rows are true labels and columns are predicted labels, ordered "
+            "NOT_HATE then HATE.",
+            "",
+            "| Language | True negatives | False positives | False negatives | True positives |",
+            "|---|---:|---:|---:|---:|",
+        ]
+    )
+    for language, values in metrics.items():
+        confusion = values["confusion_matrix"]
+        lines.append(
+            f"| {language} | {confusion[0][0]} | {confusion[0][1]} "
+            f"| {confusion[1][0]} | {confusion[1][1]} |"
+        )
+    lines.extend(
+        [
+            "",
+            "## Interpretation and limitations",
             "",
             f"The overall test set contains "
-            f"{overall['support_class_0'] + overall['support_class_1']} comments. "
-            "The Farsi-only estimate is especially uncertain because its test subset "
-            "contains very few comments; it must not be interpreted as reliable "
-            "standalone Farsi performance.",
+            f"{overall['support_class_0'] + overall['support_class_1']} comments.",
+            farsi_limitation,
             "",
-            "This evaluation does not establish sarcasm detection as a capability. "
-            "Review the exported false positives and false negatives for sarcasm, "
-            "irony, emoji, informal spelling, abbreviations, and indirect hate speech.",
+            "These results describe this dataset partition and do not establish "
+            "generalization to other datasets or sarcasm detection as a capability. "
+            "Sarcasm, irony, emoji, informal spelling, abbreviations, and indirect "
+            "hate speech remain appropriate targets for qualitative error review.",
             "",
         ]
     )
@@ -168,7 +286,12 @@ def main() -> None:
         encoding="utf-8",
     )
     report_path.write_text(
-        build_evaluation_report(model_name, validation_macro_f1, metrics),
+        build_evaluation_report(
+            model_name,
+            validation_macro_f1,
+            validation_results,
+            metrics,
+        ),
         encoding="utf-8",
     )
     write_error_analysis(prediction_frame, prediction_directory)
