@@ -30,7 +30,7 @@ These are observed counts from the files, not estimates based on the project des
 - The Farsi source has only 100 comments and is marked development in the original filename. It contributes 14 rows to the project's generated test partition, which is not enough for reliable Farsi-only evaluation. Report that uncertainty rather than treating the result as conclusive.
 - Comments may rely on video context, irony, emojis, slang, or indirect phrasing. Text-only classification and the current dataset do not establish sarcasm detection as a capability.
 
-The full schema and validation counts are generated in `reports/initial_dataset_inspection.md`; computed EDA tables and plots are described below. The combined interim dataset has the unified schema `text`, `label`, `language`, `source_dataset` and is ignored by Git.
+Run `python -m scripts.inspect_datasets` to print the source schemas and validation counts and create the combined interim dataset with schema `text`, `label`, `language`, `source_dataset`. Generated data files are ignored by Git.
 
 ## Project objective and scope
 
@@ -38,7 +38,7 @@ The classification target is binary: `0` = `NOT_HATE`, `1` = `HATE`. The long-te
 
 ## Cleaning policy
 
-Cleaning is conservative: it collapses whitespace and trims edges into `clean_text`, while `text` retains each source comment exactly as read. It removes only exact duplicate full source rows and drops missing or whitespace-only comments. The current datasets contain no missing/empty comments or exact duplicate rows; the two Italian rows with the same comment text have distinct source IDs and are both retained. No language-specific Unicode, punctuation, casing, or emoji normalization is performed. Run `python -m scripts.clean_datasets`; it writes `data/processed/multilingual_cleaned.csv` and `reports/cleaning_report.md`.
+Cleaning is conservative: it collapses whitespace and trims edges into `clean_text`, while `text` retains each source comment exactly as read. It removes only exact duplicate full source rows and drops missing or whitespace-only comments. The current datasets contain no missing/empty comments or exact duplicate rows; the two Italian rows with the same comment text have distinct source IDs and are both retained. No language-specific Unicode, punctuation, casing, or emoji normalization is performed. Run `python -m scripts.clean_datasets`; it writes `data/processed/multilingual_cleaned.csv` and prints cleaning counts.
 
 ## Multilingual preprocessing
 
@@ -139,14 +139,12 @@ Stages 1 through 9 are complete: project setup, data loading/validation/combinat
 
 ```text
 data/
-  raw/{english,italian,dutch,farsi}/
   interim/
     multilingual_combined.csv  Generated locally; ignored by Git
   processed/multilingual_cleaned.csv  Generated locally; ignored by Git
   processed/multilingual_preprocessed.csv  Generated locally; ignored by Git
   processed/multilingual_split.csv  Generated locally; ignored by Git
   processed/multilingual_colab.csv  Generated locally; ignored by Git
-  README.md
 notebooks/{01_dataset_inspection,02_exploratory_data_analysis,03_traditional_ml_experiments,04_error_analysis}.ipynb
 src/
   data/{load_data,validate_data,combine_datasets,splitting,prepare_training_data}.py
@@ -155,12 +153,11 @@ src/
   models/
     traditional/  Local fitted pipelines; ignored by Git
   evaluation/{metrics,error_analysis}.py
-  utils/
 scripts/{inspect_datasets,clean_datasets,preprocess_text,run_eda,split_dataset,train_baselines,evaluate_models,export_for_colab}.py
 configs/{datasets,preprocessing,split_config,model_config}.yaml
 configs/abbreviation_dictionaries/{english,italian,dutch,farsi}.json
 reports/{figures,results,error_analysis}/  Generated results and review files are Git-ignored
-reports/{initial_dataset_inspection,cleaning_report,preprocessing_comparison,dataset_summary,split_report}.md
+reports/{preprocessing_comparison,dataset_summary,split_report}.md
 reports/figures/{language_distribution,labels_by_language,lengths_by_language,lengths_by_label}.png  Local generated outputs
 tests/{test_data_loading,test_data_validation,test_label_mapping,test_combine_datasets,test_cleaning,test_preprocessing,test_emoji_processing,test_abbreviation_expansion,test_spelling_normalisation,test_splitting,test_baselines,test_evaluation,test_export_for_colab}.py
 StereoQueerEval_training/  Original supplied TSV files (local only)
