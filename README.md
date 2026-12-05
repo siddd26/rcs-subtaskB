@@ -43,6 +43,12 @@ Run `python -m scripts.preprocess_text` to create `data/processed/multilingual_p
 
 Shekar's [upstream documentation](https://github.com/amirivojdan/shekar) describes an opinionated `Normalizer` pipeline that can change spacing, punctuation, diacritics, and word forms. It is not included in local requirements or enabled: those transformations have not been verified against this dataset's Farsi slang and ZWNJ usage. The optional, narrowly scoped Arabic/Persian character mapping is implemented separately.
 
+## Exploratory data analysis
+
+Run `python -m scripts.run_eda` or use `notebooks/02_exploratory_data_analysis.ipynb`. The script writes aggregate statistics to `reports/dataset_summary.md` and separate language/label/length plots under `reports/figures/`. Vocabulary tables are computed separately by language and by language/label; no multilingual vocabulary chart is used.
+
+On the current 7,727 rows, the EDA found 7,726 unique cleaned comments, one repeated comment row (same-language Italian records), and no cross-language repeated comments or conflicting duplicate labels. The 99th-percentile length threshold is 950.2 characters, with 78 rows above it. Candidate-review indicators flagged 322 rows with repeated punctuation, 127 with repeated characters, and 634 with at least two emojis. These are review signals only; the project does not automatically identify sarcasm. Candidate comments are saved locally under the Git-ignored `reports/error_analysis/`.
+
 ## Setup (Windows / VS Code)
 
 The project uses the `.venv` virtual environment in the repository root. To recreate it:
@@ -76,7 +82,7 @@ The pinned local dependencies cover data processing (`pandas`, `numpy`), conserv
 
 ## Current status
 
-Stages 1 through 4 are complete: project setup, data loading/validation/combination, conservative cleaning, and configurable multilingual preprocessing are implemented and tested. EDA, splitting, baseline modeling, error analysis, and Colab export have not been performed.
+Stages 1 through 5 are complete: project setup, data loading/validation/combination, conservative cleaning, configurable multilingual preprocessing, and EDA are implemented and tested. Dataset splitting, baseline modeling, error analysis, and Colab export remain.
 
 ## Project layout
 
@@ -88,7 +94,7 @@ data/
   processed/multilingual_cleaned.csv  Generated locally; ignored by Git
   processed/multilingual_preprocessed.csv  Generated locally; ignored by Git
   README.md
-notebooks/
+notebooks/02_exploratory_data_analysis.ipynb
 src/
   data/{load_data,validate_data,combine_datasets}.py
   preprocessing/{label_mapping,cleaning,emoji_processing,spelling_normalisation,abbreviation_expansion,text_preprocessing}.py
@@ -96,11 +102,12 @@ src/
   models/
   evaluation/
   utils/
-scripts/{inspect_datasets,clean_datasets,preprocess_text}.py
+scripts/{inspect_datasets,clean_datasets,preprocess_text,run_eda}.py
 configs/{datasets,preprocessing}.yaml
 configs/abbreviation_dictionaries/{english,italian,dutch,farsi}.json
 reports/{figures,results,error_analysis}/
-reports/{initial_dataset_inspection,cleaning_report,preprocessing_comparison}.md
+reports/{initial_dataset_inspection,cleaning_report,preprocessing_comparison,dataset_summary}.md
+reports/figures/{language_distribution,labels_by_language,lengths_by_language,lengths_by_label}.png  Local generated outputs
 tests/{test_data_loading,test_data_validation,test_label_mapping,test_combine_datasets,test_cleaning,test_preprocessing,test_emoji_processing,test_abbreviation_expansion,test_spelling_normalisation}.py
 StereoQueerEval_training/  Original supplied TSV files (local only)
 ```
