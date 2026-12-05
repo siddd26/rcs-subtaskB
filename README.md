@@ -61,6 +61,12 @@ Run `python -m scripts.train_baselines` to train Logistic Regression, Linear SVM
 
 On the current validation split, character TF-IDF Logistic Regression is the leading candidate among these six configurations (accuracy 0.7294, HATE precision 0.7367, HATE recall 0.7806, macro-F1 0.7255). It is only a validation result and is not a final test-set estimate. Farsi validation metrics are based on 15 comments and should be treated as highly uncertain.
 
+## Final evaluation and error analysis
+
+Run `python -m scripts.evaluate_models` after training baselines. The script selects the highest overall validation macro-F1, loads that already-fitted model, and evaluates it once on the held-out test data. It writes overall and per-language accuracy, HATE precision/recall, macro-F1, confusion matrices, and per-class scores to `reports/results/test_metrics.csv`; a summary is written to `reports/results/model_evaluation.md`. Test predictions and separate false-positive, false-negative, correct-hate, and correct-non-hate CSVs are exported to `reports/error_analysis/`. The exports preserve original and processed text and include prediction confidence when the model exposes probabilities. These result and comment-containing files are local-only and Git-ignored.
+
+The validation-selected character TF-IDF Logistic Regression scored 0.7010 accuracy and 0.7005 macro-F1 overall on the held-out test set (HATE precision 0.6635, recall 0.7681). Per-language test macro-F1 was 0.7127 English, 0.7030 Italian, 0.6929 Dutch, and 0.3778 Farsi. The Farsi result uses only 14 comments (8 NOT_HATE and 6 HATE) and is highly uncertain; it should not be read as reliable Farsi performance. These are measured results for this split, not a claim of generalization to other datasets. `notebooks/04_error_analysis.ipynb` supports local manual review of exported errors. Sarcasm remains an analysis focus, not a completed model capability.
+
 ## Setup (Windows / VS Code)
 
 The project uses the `.venv` virtual environment in the repository root. To recreate it:
@@ -94,7 +100,7 @@ The pinned local dependencies cover data processing (`pandas`, `numpy`), conserv
 
 ## Current status
 
-Stages 1 through 7 are complete: project setup, data loading/validation/combination, conservative cleaning, configurable multilingual preprocessing, EDA, reproducible group-aware splitting, and CPU TF-IDF baselines are implemented and tested. Final test evaluation/error analysis and Colab export remain.
+Stages 1 through 8 are complete: project setup, data loading/validation/combination, conservative cleaning, configurable multilingual preprocessing, EDA, reproducible group-aware splitting, CPU TF-IDF baselines, and held-out evaluation/error analysis are implemented and tested. Colab export remains.
 
 ## Project layout
 
@@ -107,22 +113,22 @@ data/
   processed/multilingual_preprocessed.csv  Generated locally; ignored by Git
   processed/multilingual_split.csv  Generated locally; ignored by Git
   README.md
-notebooks/02_exploratory_data_analysis.ipynb
+notebooks/{02_exploratory_data_analysis,04_error_analysis}.ipynb
 src/
   data/{load_data,validate_data,combine_datasets}.py
   preprocessing/{label_mapping,cleaning,emoji_processing,spelling_normalisation,abbreviation_expansion,text_preprocessing}.py
   visualization/
   models/
     traditional/  Local fitted pipelines; ignored by Git
-  evaluation/
+  evaluation/{metrics,error_analysis}.py
   utils/
-scripts/{inspect_datasets,clean_datasets,preprocess_text,run_eda,split_dataset,train_baselines}.py
+scripts/{inspect_datasets,clean_datasets,preprocess_text,run_eda,split_dataset,train_baselines,evaluate_models}.py
 configs/{datasets,preprocessing,split_config,model_config}.yaml
 configs/abbreviation_dictionaries/{english,italian,dutch,farsi}.json
 reports/{figures,results,error_analysis}/  Generated results and review files are Git-ignored
 reports/{initial_dataset_inspection,cleaning_report,preprocessing_comparison,dataset_summary,split_report}.md
 reports/figures/{language_distribution,labels_by_language,lengths_by_language,lengths_by_label}.png  Local generated outputs
-tests/{test_data_loading,test_data_validation,test_label_mapping,test_combine_datasets,test_cleaning,test_preprocessing,test_emoji_processing,test_abbreviation_expansion,test_spelling_normalisation,test_splitting}.py
+tests/{test_data_loading,test_data_validation,test_label_mapping,test_combine_datasets,test_cleaning,test_preprocessing,test_emoji_processing,test_abbreviation_expansion,test_spelling_normalisation,test_splitting,test_baselines,test_evaluation}.py
 StereoQueerEval_training/  Original supplied TSV files (local only)
 ```
 

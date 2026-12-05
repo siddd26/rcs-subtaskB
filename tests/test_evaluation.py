@@ -1,0 +1,95 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from scripts.evaluate_models import predict_with_confidence, select_best_model
+from src.evaluation.error_analysis import (
+    build_prediction_frame,
+    categorize_predictions,
+)
+
+
+def test_model_selection_uses_overall_validation_macro_f1_only():
+    validation = pd.DataFrame(
+        {
+            "model": ["word", "word", "character", "character"],
+            "language": ["overall", "fa", "overall", "fa"],
+            "macro_f1": [0.71, 0.1, 0.72, 0.99],
+        }
+    )
+
+    assert select_best_model(validation) == ("character", 0.72)
+
+
+def test_model_selection_rejects_duplicate_overall_rows():
+    validation = pd.DataFrame(
+        {
+            "model": ["word", "word"],
+            "language": ["overall", "overall"],
+            "macro_f1": [0.7, 0.8],
+        }
+    )
+
+    with pytest.raises(ValueError, match="one overall row per model"):
+        select_best_model(validation)
+
+
+def test_prediction_confidence_uses_maximum_class_probability():
+    class ProbabilisticModel:
+        def predict(self, texts):
+            return np.array([0, 1])
+
+        def predict_proba(self, texts):
+            return np.array([[0.8, 0.2], [0.1, 0.9]])
+
+    predictions, confidence = predict_with_confidence(
+        ProbabilisticModel(),
+        ["first", "second"],
+    )
+
+    assert predictions.tolist() == [0, 1]
+    assert confidence.tolist() == [0.8, 0.9]
+
+
+def test_error_analysis_keeps_original_processed_text_and_all_outcomes():
+    frame = pd.DataFrame(
+        {
+            "text": ["raw  one", "raw two", "raw three", "raw four"],
+            "model_text": ["clean one", "clean two", "clean three", "clean four"],
+            "label": [0, 1, 1, 0],
+            "language": ["en", "fa", "it", "nl"],
+            "source_dataset": ["en_train", "fa_dev", "it_train", "nl_train"],
+            "source_id": ["1", "2", "3", "4"],
+        }
+    )
+
+    predictions = build_prediction_frame(
+        frame,
+        [1, 0, 1, 0],
+        [0.8, 0.7, 0.9, 0.95],
+    )
+    categories = categorize_predictions(predictions)
+
+    assert predictions["original_text"].tolist() == frame["text"].tolist()
+    assert predictions["processed_text"].tolist() == frame["model_text"].tolist()
+    assert len(categories["false_positives"]) == 1
+    assert len(categories["false_negatives"]) == 1
+    assert len(categories["correct_hate_predictions"]) == 1
+    assert len(categories["correct_non_hate_predictions"]) == 1
+    assert categories["false_positives"]["prediction_confidence"].iloc[0] == 0.8
+
+
+def test_prediction_frame_rejects_misaligned_confidence():
+    frame = pd.DataFrame(
+        {
+            "text": ["raw"],
+            "model_text": ["processed"],
+            "label": [1],
+            "language": ["fa"],
+            "source_dataset": ["fa_dev"],
+            "source_id": ["1"],
+        }
+    )
+
+    with pytest.raises(ValueError, match="rows and confidences"):
+        build_prediction_frame(frame, [1], [])
