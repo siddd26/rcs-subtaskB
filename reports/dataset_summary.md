@@ -1,4 +1,4 @@
-# Dataset summary
+# Exploratory data analysis report
 
 All statistics below are computed from the current preprocessed dataset. Vocabulary lists are kept separate by language.
 

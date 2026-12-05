@@ -16,6 +16,7 @@ data/interim/*
 data/processed/*
 reports/figures/*
 reports/results/*
+!reports/results/model_evaluation.md
 reports/error_analysis/*
 /models/
 
