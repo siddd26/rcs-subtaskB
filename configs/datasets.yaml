@@ -23,4 +23,16 @@ columns:
   hate_speech: hate_speech
   target: target
 
-# Deliberately no binary label mapping until source-category semantics are approved.
+required_source_columns:
+  - StereoQueerEval_id
+  - yt_comment
+  - hate_speech
+
+binary_label_mapping:
+  "no": 0
+  "yes_explicit": 1
+  "yes_implicit": 1
+
+binary_label_names:
+  0: NOT_HATE
+  1: HATE
