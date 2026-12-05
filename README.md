@@ -55,6 +55,12 @@ Run `python -m scripts.split_dataset` to create a reproducible 70/15/15 train, v
 
 The current 7,727-row split contains 5,405 training rows (69.95%), 1,175 validation rows (15.21%), and 1,147 test rows (14.84%). The test set contains 423 English, 368 Italian, 342 Dutch, and 14 Farsi rows. The Farsi test sample is too small to support a reliable Farsi-only performance estimate; report this limitation with any later evaluation.
 
+## Traditional CPU baselines
+
+Run `python -m scripts.train_baselines` to train Logistic Regression, Linear SVM, and Complement Naive Bayes with both word unigram/bigram and character 3-5-gram TF-IDF features. Settings are in `configs/model_config.yaml`. Training uses only the training subset; model comparison is on the validation subset, and the test subset is not used for fitting or selection. Since the binary labels are close to balanced overall, no class weighting is enabled by default. Metrics include accuracy, HATE-positive precision/recall, macro-F1, confusion matrices, per-class scores, and per-language scores. Validation tables are written to `reports/results/baseline_validation.csv`; fitted pipelines are saved under `models/traditional/`. Both locations are Git-ignored.
+
+On the current validation split, character TF-IDF Logistic Regression is the leading candidate among these six configurations (accuracy 0.7294, HATE precision 0.7367, HATE recall 0.7806, macro-F1 0.7255). It is only a validation result and is not a final test-set estimate. Farsi validation metrics are based on 15 comments and should be treated as highly uncertain.
+
 ## Setup (Windows / VS Code)
 
 The project uses the `.venv` virtual environment in the repository root. To recreate it:
@@ -88,7 +94,7 @@ The pinned local dependencies cover data processing (`pandas`, `numpy`), conserv
 
 ## Current status
 
-Stages 1 through 6 are complete: project setup, data loading/validation/combination, conservative cleaning, configurable multilingual preprocessing, EDA, and reproducible group-aware splitting are implemented and tested. CPU baseline modeling, evaluation/error analysis, and Colab export remain.
+Stages 1 through 7 are complete: project setup, data loading/validation/combination, conservative cleaning, configurable multilingual preprocessing, EDA, reproducible group-aware splitting, and CPU TF-IDF baselines are implemented and tested. Final test evaluation/error analysis and Colab export remain.
 
 ## Project layout
 
@@ -107,12 +113,13 @@ src/
   preprocessing/{label_mapping,cleaning,emoji_processing,spelling_normalisation,abbreviation_expansion,text_preprocessing}.py
   visualization/
   models/
+    traditional/  Local fitted pipelines; ignored by Git
   evaluation/
   utils/
-scripts/{inspect_datasets,clean_datasets,preprocess_text,run_eda,split_dataset}.py
-configs/{datasets,preprocessing,split_config}.yaml
+scripts/{inspect_datasets,clean_datasets,preprocess_text,run_eda,split_dataset,train_baselines}.py
+configs/{datasets,preprocessing,split_config,model_config}.yaml
 configs/abbreviation_dictionaries/{english,italian,dutch,farsi}.json
-reports/{figures,results,error_analysis}/
+reports/{figures,results,error_analysis}/  Generated results and review files are Git-ignored
 reports/{initial_dataset_inspection,cleaning_report,preprocessing_comparison,dataset_summary,split_report}.md
 reports/figures/{language_distribution,labels_by_language,lengths_by_language,lengths_by_label}.png  Local generated outputs
 tests/{test_data_loading,test_data_validation,test_label_mapping,test_combine_datasets,test_cleaning,test_preprocessing,test_emoji_processing,test_abbreviation_expansion,test_spelling_normalisation,test_splitting}.py
