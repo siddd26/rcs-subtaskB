@@ -9,7 +9,7 @@ The target task is binary classification:
 - `0` = `NOT_HATE`
 - `1` = `HATE`
 
-The source files contain a three-valued `hate_speech` annotation (`no`, `yes_explicit`, `yes_implicit`) and a separate binary `stereotype` annotation. A candidate mapping for the `hate_speech` field is `no` → `0`, and both `yes_explicit` and `yes_implicit` → `1`. This mapping has **not** been applied; it requires confirmation before data transformation. The `stereotype` field is not being treated as the hate-speech label.
+The source files contain a three-valued `hate_speech` annotation (`no`, `yes_explicit`, `yes_implicit`) and a separate binary `stereotype` annotation. For the binary hate-speech task, `no` maps to `0`, while both `yes_explicit` and `yes_implicit` map to `1`; the two affirmative hate categories are combined. This explicit mapping is in `configs/datasets.yaml`. The separate `stereotype` field is not used as the hate-speech label, and the original source annotations remain unchanged.
 
 ## Dataset inspection
 
@@ -26,6 +26,8 @@ The original TSV files are in `StereoQueerEval_training/` and are preserved in p
 
 These are observed row counts, not assumptions from the approximate project description. No missing cells or exact duplicate rows were observed in the initial inspection. The Italian file contains one repeated `yt_comment` value. These files are local-only and excluded from Git.
 
+The combined interim dataset contains 7,727 rows with the schema `text`, `label`, `language`, `source_dataset`. Its binary counts are 3,747 `NOT_HATE` and 3,980 `HATE`. `reports/initial_dataset_inspection.md` is generated from the source TSVs and contains the per-file validation and label counts. The combined CSV is local output and is ignored by Git.
+
 ## Setup (Windows / VS Code)
 
 The project uses the `.venv` virtual environment in the repository root. To recreate it:
@@ -41,34 +43,55 @@ Activate it in PowerShell with:
 .\.venv\Scripts\Activate.ps1
 ```
 
-Run tests with `pytest -v` after test modules have been added. Local dependencies do not include PyTorch or Transformers.
+Run tests with:
+
+```powershell
+pytest -v
+```
+
+Inspect, validate, and combine configured data with:
+
+```powershell
+python -m scripts.inspect_datasets
+```
+
+Local dependencies do not include PyTorch or Transformers.
 
 The pinned local dependencies cover data processing (`pandas`, `numpy`), conservative text handling (`ftfy`, `emoji`, `regex`), CPU baselines (`scikit-learn`), visualization (`matplotlib`, `seaborn`), configuration (`PyYAML`), tests (`pytest`), and notebooks (`jupyter`, `ipykernel`). Shekar is deferred until its compatibility and behavior can be verified against all four languages.
 
 ## Current status
 
-Stage 1 initializes the project scaffold, records the inspected dataset schemas and annotation values, and pins the tested local dependencies. No cleaning, preprocessing, label conversion, splitting, model training, or dataset export has been performed.
+Stages 1 and 2 are complete: the project scaffold and pinned environment are in place; configured TSV/CSV loading, source schema and label validation, the binary mapping, dataset combination, and an inspection report are implemented. The cleaning, text preprocessing, EDA, splitting, and modeling stages have not been performed.
 
-## Planned project layout
+## Project layout
 
 ```text
 data/
   raw/{english,italian,dutch,farsi}/
   interim/
+    multilingual_combined.csv  Generated locally; ignored by Git
   processed/
   README.md
 notebooks/
-src/{data,preprocessing,visualization,models,evaluation,utils}/
-scripts/
+src/
+  data/{load_data,validate_data,combine_datasets}.py
+  preprocessing/label_mapping.py
+  visualization/
+  models/
+  evaluation/
+  utils/
+scripts/inspect_datasets.py
+configs/datasets.yaml
 configs/abbreviation_dictionaries/
 reports/{figures,results,error_analysis}/
-tests/
+reports/initial_dataset_inspection.md
+tests/{test_data_loading,test_data_validation,test_label_mapping,test_combine_datasets}.py
 StereoQueerEval_training/  Original supplied TSV files (local only)
 ```
 
 ## Safety and scope
 
 - Original dataset files are never overwritten and are ignored by Git.
-- No binary labels are assigned until the annotation mapping is confirmed.
+- Source `hate_speech` labels are mapped using the explicit configuration; the original annotations are preserved in raw files.
 - Preserve language-specific spelling, script, punctuation, and emojis in future preprocessing.
 - Do not train or download XLM-RoBERTa locally; transformer work belongs in Colab.
