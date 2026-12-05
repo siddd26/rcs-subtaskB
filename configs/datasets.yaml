@@ -1,0 +1,26 @@
+datasets:
+  en:
+    path: StereoQueerEval_training/StereoQueerEval_EN_training.tsv
+    format: tsv
+    split: train
+  it:
+    path: StereoQueerEval_training/StereoQueerEval_IT_training.tsv
+    format: tsv
+    split: train
+  nl:
+    path: StereoQueerEval_training/StereoQueerEval_NL_training.tsv
+    format: tsv
+    split: train
+  fa:
+    path: StereoQueerEval_training/StereoQueerEval_FA_development.tsv
+    format: tsv
+    split: development
+
+columns:
+  identifier: StereoQueerEval_id
+  text: yt_comment
+  stereotype: stereotype
+  hate_speech: hate_speech
+  target: target
+
+# Deliberately no binary label mapping until source-category semantics are approved.
