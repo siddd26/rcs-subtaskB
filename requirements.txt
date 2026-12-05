@@ -1,0 +1,12 @@
+pandas==2.3.3
+numpy==2.0.2
+ftfy==6.3.1
+emoji==2.16.0
+regex==2026.1.15
+scikit-learn==1.6.1
+matplotlib==3.9.4
+seaborn==0.13.2
+PyYAML==6.0.3
+pytest==8.4.2
+jupyter==1.1.1
+ipykernel==6.31.0

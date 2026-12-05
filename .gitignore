@@ -1,0 +1,31 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.env
+.env.*
+!.env.example
+
+# Preserve original datasets locally; do not commit them.
+StereoQueerEval_training/
+data/raw/*
+!data/raw/*/
+data/raw/*/*
+!data/raw/*/.gitkeep
+
+# Ignore generated data, plots, reports, and model artifacts.
+data/interim/*
+!data/interim/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+reports/figures/*
+!reports/figures/.gitkeep
+reports/results/*
+!reports/results/.gitkeep
+reports/error_analysis/*
+!reports/error_analysis/.gitkeep
+/models/
+
+*.tmp
+*.log
