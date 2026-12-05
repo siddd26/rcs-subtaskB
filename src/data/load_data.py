@@ -24,7 +24,12 @@ def read_dataset(path: Path) -> pd.DataFrame:
     if path.suffix.lower() not in {".csv", ".tsv"}:
         raise ValueError(f"Unsupported dataset format: {path.suffix or '<no extension>'}")
     separator = "\t" if path.suffix.lower() == ".tsv" else ","
-    return pd.read_csv(path, sep=separator, encoding="utf-8")
+    return pd.read_csv(
+        path,
+        sep=separator,
+        encoding="utf-8",
+        keep_default_na=False,
+    )
 
 
 def load_source_datasets(

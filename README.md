@@ -28,6 +28,8 @@ These are observed row counts, not assumptions from the approximate project desc
 
 The combined interim dataset contains 7,727 rows with the schema `text`, `label`, `language`, `source_dataset`. Its binary counts are 3,747 `NOT_HATE` and 3,980 `HATE`. `reports/initial_dataset_inspection.md` is generated from the source TSVs and contains the per-file validation and label counts. The combined CSV is local output and is ignored by Git.
 
+Cleaning is conservative: it collapses whitespace and trims edges into `clean_text`, while `text` remains byte-for-byte equivalent at the decoded-string level to the source comment. It removes only exact duplicate full source rows and drops missing or whitespace-only comments. The current datasets contain no missing/empty comments or exact duplicate rows; the two Italian rows with the same comment text have distinct source IDs and are both retained. No language-specific Unicode, punctuation, casing, or emoji normalization is performed. Run it with `python -m scripts.clean_datasets`; it writes `data/processed/multilingual_cleaned.csv` and `reports/cleaning_report.md`.
+
 ## Setup (Windows / VS Code)
 
 The project uses the `.venv` virtual environment in the repository root. To recreate it:
@@ -61,7 +63,7 @@ The pinned local dependencies cover data processing (`pandas`, `numpy`), conserv
 
 ## Current status
 
-Stages 1 and 2 are complete: the project scaffold and pinned environment are in place; configured TSV/CSV loading, source schema and label validation, the binary mapping, dataset combination, and an inspection report are implemented. The cleaning, text preprocessing, EDA, splitting, and modeling stages have not been performed.
+Stages 1 through 3 are complete: project setup, dataset loading/validation/combination, and conservative cleaning are implemented and tested. Text preprocessing, EDA, splitting, baseline modeling, and Colab export have not been performed.
 
 ## Project layout
 
@@ -70,22 +72,22 @@ data/
   raw/{english,italian,dutch,farsi}/
   interim/
     multilingual_combined.csv  Generated locally; ignored by Git
-  processed/
+  processed/multilingual_cleaned.csv  Generated locally; ignored by Git
   README.md
 notebooks/
 src/
   data/{load_data,validate_data,combine_datasets}.py
-  preprocessing/label_mapping.py
+  preprocessing/{label_mapping,cleaning}.py
   visualization/
   models/
   evaluation/
   utils/
-scripts/inspect_datasets.py
+scripts/{inspect_datasets,clean_datasets}.py
 configs/datasets.yaml
 configs/abbreviation_dictionaries/
 reports/{figures,results,error_analysis}/
-reports/initial_dataset_inspection.md
-tests/{test_data_loading,test_data_validation,test_label_mapping,test_combine_datasets}.py
+reports/{initial_dataset_inspection,cleaning_report}.md
+tests/{test_data_loading,test_data_validation,test_label_mapping,test_combine_datasets,test_cleaning}.py
 StereoQueerEval_training/  Original supplied TSV files (local only)
 ```
 
