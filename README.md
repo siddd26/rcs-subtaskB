@@ -49,6 +49,12 @@ Run `python -m scripts.run_eda` or use `notebooks/02_exploratory_data_analysis.i
 
 On the current 7,727 rows, the EDA found 7,726 unique cleaned comments, one repeated comment row (same-language Italian records), and no cross-language repeated comments or conflicting duplicate labels. The 99th-percentile length threshold is 950.2 characters, with 78 rows above it. Candidate-review indicators flagged 322 rows with repeated punctuation, 127 with repeated characters, and 634 with at least two emojis. These are review signals only; the project does not automatically identify sarcasm. Candidate comments are saved locally under the Git-ignored `reports/error_analysis/`.
 
+## Dataset splitting
+
+Run `python -m scripts.split_dataset` to create a reproducible 70/15/15 train, validation, and test assignment. `configs/split_config.yaml` controls the seed and fold counts. Rows are grouped by source title/description and identical cleaned comment text before stratified folds are assigned, preventing source and exact-text leakage. Candidate folds are selected to best match the language/label proportions in each target split. The output `data/processed/multilingual_split.csv` is ignored by Git; the computed per-language and per-label counts are in `reports/split_report.md`.
+
+The current 7,727-row split contains 5,405 training rows (69.95%), 1,175 validation rows (15.21%), and 1,147 test rows (14.84%). The test set contains 423 English, 368 Italian, 342 Dutch, and 14 Farsi rows. The Farsi test sample is too small to support a reliable Farsi-only performance estimate; report this limitation with any later evaluation.
+
 ## Setup (Windows / VS Code)
 
 The project uses the `.venv` virtual environment in the repository root. To recreate it:
@@ -82,7 +88,7 @@ The pinned local dependencies cover data processing (`pandas`, `numpy`), conserv
 
 ## Current status
 
-Stages 1 through 5 are complete: project setup, data loading/validation/combination, conservative cleaning, configurable multilingual preprocessing, and EDA are implemented and tested. Dataset splitting, baseline modeling, error analysis, and Colab export remain.
+Stages 1 through 6 are complete: project setup, data loading/validation/combination, conservative cleaning, configurable multilingual preprocessing, EDA, and reproducible group-aware splitting are implemented and tested. CPU baseline modeling, evaluation/error analysis, and Colab export remain.
 
 ## Project layout
 
@@ -93,6 +99,7 @@ data/
     multilingual_combined.csv  Generated locally; ignored by Git
   processed/multilingual_cleaned.csv  Generated locally; ignored by Git
   processed/multilingual_preprocessed.csv  Generated locally; ignored by Git
+  processed/multilingual_split.csv  Generated locally; ignored by Git
   README.md
 notebooks/02_exploratory_data_analysis.ipynb
 src/
@@ -102,13 +109,13 @@ src/
   models/
   evaluation/
   utils/
-scripts/{inspect_datasets,clean_datasets,preprocess_text,run_eda}.py
-configs/{datasets,preprocessing}.yaml
+scripts/{inspect_datasets,clean_datasets,preprocess_text,run_eda,split_dataset}.py
+configs/{datasets,preprocessing,split_config}.yaml
 configs/abbreviation_dictionaries/{english,italian,dutch,farsi}.json
 reports/{figures,results,error_analysis}/
-reports/{initial_dataset_inspection,cleaning_report,preprocessing_comparison,dataset_summary}.md
+reports/{initial_dataset_inspection,cleaning_report,preprocessing_comparison,dataset_summary,split_report}.md
 reports/figures/{language_distribution,labels_by_language,lengths_by_language,lengths_by_label}.png  Local generated outputs
-tests/{test_data_loading,test_data_validation,test_label_mapping,test_combine_datasets,test_cleaning,test_preprocessing,test_emoji_processing,test_abbreviation_expansion,test_spelling_normalisation}.py
+tests/{test_data_loading,test_data_validation,test_label_mapping,test_combine_datasets,test_cleaning,test_preprocessing,test_emoji_processing,test_abbreviation_expansion,test_spelling_normalisation,test_splitting}.py
 StereoQueerEval_training/  Original supplied TSV files (local only)
 ```
 

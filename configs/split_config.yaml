@@ -1,0 +1,4 @@
+random_seed: 42
+fold_count: 20
+validation_folds: 3
+test_folds: 3
