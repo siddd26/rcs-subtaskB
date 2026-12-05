@@ -1,0 +1,25 @@
+defaults:
+  ftfy_repair: false
+  unicode_form: null
+  whitespace_normalization: false
+  normalize_urls: false
+  normalize_mentions: false
+  emoji_mode: preserve
+  expand_abbreviations: false
+  normalize_spelling: false
+  repeated_character_reduction: false
+  max_repeated_characters: 2
+  repeated_punctuation_reduction: false
+  normalize_persian_characters: false
+
+languages:
+  en: {}
+  it: {}
+  nl: {}
+  fa: {}
+
+spelling_corrections:
+  en: {}
+  it: {}
+  nl: {}
+  fa: {}

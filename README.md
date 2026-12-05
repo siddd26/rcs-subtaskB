@@ -28,7 +28,20 @@ These are observed row counts, not assumptions from the approximate project desc
 
 The combined interim dataset contains 7,727 rows with the schema `text`, `label`, `language`, `source_dataset`. Its binary counts are 3,747 `NOT_HATE` and 3,980 `HATE`. `reports/initial_dataset_inspection.md` is generated from the source TSVs and contains the per-file validation and label counts. The combined CSV is local output and is ignored by Git.
 
-Cleaning is conservative: it collapses whitespace and trims edges into `clean_text`, while `text` remains byte-for-byte equivalent at the decoded-string level to the source comment. It removes only exact duplicate full source rows and drops missing or whitespace-only comments. The current datasets contain no missing/empty comments or exact duplicate rows; the two Italian rows with the same comment text have distinct source IDs and are both retained. No language-specific Unicode, punctuation, casing, or emoji normalization is performed. Run it with `python -m scripts.clean_datasets`; it writes `data/processed/multilingual_cleaned.csv` and `reports/cleaning_report.md`.
+Cleaning is conservative: it collapses whitespace and trims edges into `clean_text`, while `text` retains each source comment exactly as read. It removes only exact duplicate full source rows and drops missing or whitespace-only comments. The current datasets contain no missing/empty comments or exact duplicate rows; the two Italian rows with the same comment text have distinct source IDs and are both retained. No language-specific Unicode, punctuation, casing, or emoji normalization is performed. Run it with `python -m scripts.clean_datasets`; it writes `data/processed/multilingual_cleaned.csv` and `reports/cleaning_report.md`.
+
+## Multilingual preprocessing
+
+Run `python -m scripts.preprocess_text` to create `data/processed/multilingual_preprocessed.csv` with untouched `text`, `clean_text`, and a separate `model_text`. Every transformation is independently configurable in `configs/preprocessing.yaml`; all optional transformations are disabled by default, so the current `model_text` matches `clean_text`.
+
+- Emoji sequences are detected with `emoji` and preserved by default. Optional `demojize` produces descriptive text without replacing the original column.
+- `ftfy` repair, Unicode normalization, URL/mention normalization, spelling substitutions, abbreviation expansion, repeated-character reduction, repeated-punctuation reduction, and Farsi Arabic/Persian character normalization are opt-in.
+- Spelling corrections are explicit per-language maps and are empty until verified; there is no automatic spell checker.
+- Farsi `ي` → `ی` and `ك` → `ک` mappings are optional. ZWNJ is preserved, and no translation or Finglish conversion is performed.
+- Abbreviation dictionaries are intentionally small and documented: English `u`, `btw`, `idk`, `imo`, `omg`, `lol`; Italian `cmq`, `xke`, `xké`, `nn`, `tvb`; Dutch `mss`, `wss`, `idd`; Farsi is empty pending review. Ambiguous `ur` is not expanded. Expansion is disabled by default.
+- `reports/preprocessing_comparison.md` compares preservation, emoji-to-text conversion, and optional normalization on synthetic examples in all four languages; it contains no copied dataset comments.
+
+Shekar's [upstream documentation](https://github.com/amirivojdan/shekar) describes an opinionated `Normalizer` pipeline that can change spacing, punctuation, diacritics, and word forms. It is not included in local requirements or enabled: those transformations have not been verified against this dataset's Farsi slang and ZWNJ usage. The optional, narrowly scoped Arabic/Persian character mapping is implemented separately.
 
 ## Setup (Windows / VS Code)
 
@@ -63,7 +76,7 @@ The pinned local dependencies cover data processing (`pandas`, `numpy`), conserv
 
 ## Current status
 
-Stages 1 through 3 are complete: project setup, dataset loading/validation/combination, and conservative cleaning are implemented and tested. Text preprocessing, EDA, splitting, baseline modeling, and Colab export have not been performed.
+Stages 1 through 4 are complete: project setup, data loading/validation/combination, conservative cleaning, and configurable multilingual preprocessing are implemented and tested. EDA, splitting, baseline modeling, error analysis, and Colab export have not been performed.
 
 ## Project layout
 
@@ -73,21 +86,22 @@ data/
   interim/
     multilingual_combined.csv  Generated locally; ignored by Git
   processed/multilingual_cleaned.csv  Generated locally; ignored by Git
+  processed/multilingual_preprocessed.csv  Generated locally; ignored by Git
   README.md
 notebooks/
 src/
   data/{load_data,validate_data,combine_datasets}.py
-  preprocessing/{label_mapping,cleaning}.py
+  preprocessing/{label_mapping,cleaning,emoji_processing,spelling_normalisation,abbreviation_expansion,text_preprocessing}.py
   visualization/
   models/
   evaluation/
   utils/
-scripts/{inspect_datasets,clean_datasets}.py
-configs/datasets.yaml
-configs/abbreviation_dictionaries/
+scripts/{inspect_datasets,clean_datasets,preprocess_text}.py
+configs/{datasets,preprocessing}.yaml
+configs/abbreviation_dictionaries/{english,italian,dutch,farsi}.json
 reports/{figures,results,error_analysis}/
-reports/{initial_dataset_inspection,cleaning_report}.md
-tests/{test_data_loading,test_data_validation,test_label_mapping,test_combine_datasets,test_cleaning}.py
+reports/{initial_dataset_inspection,cleaning_report,preprocessing_comparison}.md
+tests/{test_data_loading,test_data_validation,test_label_mapping,test_combine_datasets,test_cleaning,test_preprocessing,test_emoji_processing,test_abbreviation_expansion,test_spelling_normalisation}.py
 StereoQueerEval_training/  Original supplied TSV files (local only)
 ```
 
