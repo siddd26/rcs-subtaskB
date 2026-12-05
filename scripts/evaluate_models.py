@@ -117,16 +117,18 @@ def build_evaluation_report(
         "# Traditional baseline results",
         "",
         "Six CPU TF-IDF baselines were fit on the training split and compared on "
-        "validation data. The highest overall validation macro-F1 selected the "
+        "validation data. Macro-F1 is the primary comparison metric and model "
+        "selection criterion; accuracy and class-specific metrics are supporting "
+        "measures. The highest overall validation macro-F1 selected the "
         "candidate evaluated once on the held-out test split. The test split was "
         "not used for fitting or model selection.",
         "",
-        "HATE precision and recall use HATE (label 1) as the positive class. "
-        "Macro-F1 is the unweighted mean of the per-class F1 scores.",
+        "HATE precision, recall, and F1 use HATE (label 1) as the positive class. "
+        "Macro-F1 is the unweighted mean of the NOT_HATE and HATE F1 scores.",
         "",
         "## Validation comparison",
         "",
-        "| Model | TF-IDF features | Accuracy | HATE precision | HATE recall | Macro-F1 |",
+        "| Model | TF-IDF features | Macro-F1 | Accuracy | HATE precision | HATE recall |",
         "|---|---|---:|---:|---:|---:|",
     ]
     validation_overall = validation_results.loc[
@@ -144,8 +146,8 @@ def build_evaluation_report(
             "character": "Character 3-5-grams",
         }[feature_name]
         lines.append(
-            f"| {model_names[base_name]} | {feature_label} | {row.accuracy:.4f} "
-            f"| {row.precision:.4f} | {row.recall:.4f} | {row.macro_f1:.4f} |"
+            f"| {model_names[base_name]} | {feature_label} | {row.macro_f1:.4f} "
+            f"| {row.accuracy:.4f} | {row.precision:.4f} | {row.recall:.4f} |"
         )
     lines.extend(
         [
@@ -156,8 +158,8 @@ def build_evaluation_report(
             "",
             "## Per-language validation metrics",
             "",
-            "| Language | Model | Rows | Accuracy | HATE precision | HATE recall | Macro-F1 |",
-            "|---|---|---:|---:|---:|---:|---:|",
+            "| Language | Model | Rows | Macro-F1 | NOT_HATE F1 | HATE F1 | Accuracy | HATE precision | HATE recall |",
+            "|---|---|---:|---:|---:|---:|---:|---:|---:|",
         ]
     )
     validation_languages = validation_languages.sort_values(
@@ -168,31 +170,32 @@ def build_evaluation_report(
         base_name, feature_name = row.model.rsplit("_", maxsplit=1)
         lines.append(
             f"| {row.language} | {model_names[base_name]} "
-            f"({feature_name}) | {row.rows} | {row.accuracy:.4f} "
-            f"| {row.precision:.4f} | {row.recall:.4f} | {row.macro_f1:.4f} |"
+            f"({feature_name}) | {row.rows} | {row.macro_f1:.4f} "
+            f"| {row.f1_class_0:.4f} | {row.f1_class_1:.4f} "
+            f"| {row.accuracy:.4f} | {row.precision:.4f} | {row.recall:.4f} |"
         )
     lines.extend(
         [
             "",
             "## Held-out test metrics",
             "",
-            "| Language | Rows | Accuracy | HATE precision | HATE recall | Macro-F1 |",
+            "| Language | Rows | Macro-F1 | Accuracy | HATE precision | HATE recall |",
             "|---|---:|---:|---:|---:|---:|",
         ]
     )
     for language, values in metrics.items():
         rows = values["support_class_0"] + values["support_class_1"]
         lines.append(
-            f"| {language} | {rows} | {values['accuracy']:.4f} "
-            f"| {values['precision']:.4f} | {values['recall']:.4f} "
-            f"| {values['macro_f1']:.4f} |"
+            f"| {language} | {rows} | {values['macro_f1']:.4f} "
+            f"| {values['accuracy']:.4f} | {values['precision']:.4f} "
+            f"| {values['recall']:.4f} |"
         )
     lines.extend(
         [
             "",
             "## Held-out test per-class metrics",
             "",
-            "| Language | Class | Precision | Recall | F1 | Support |",
+            "| Language | Class | F1 | Precision | Recall | Support |",
             "|---|---|---:|---:|---:|---:|",
         ]
     )
@@ -200,9 +203,9 @@ def build_evaluation_report(
         for label, class_name in ((0, "NOT_HATE"), (1, "HATE")):
             lines.append(
                 f"| {language} | {class_name} "
+                f"| {values[f'f1_class_{label}']:.4f} "
                 f"| {values[f'precision_class_{label}']:.4f} "
                 f"| {values[f'recall_class_{label}']:.4f} "
-                f"| {values[f'f1_class_{label}']:.4f} "
                 f"| {values[f'support_class_{label}']} |"
             )
     lines.extend(
