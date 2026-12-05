@@ -27,6 +27,12 @@ required_source_columns:
   - StereoQueerEval_id
   - yt_comment
   - hate_speech
+  - yt_title
+  - yt_description
+
+source_group_columns:
+  - yt_title
+  - yt_description
 
 binary_label_mapping:
   "no": 0
