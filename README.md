@@ -284,8 +284,9 @@ What the metrics show:
 
 | # | Stage | Problem | Impact | Resolution |
 |---|---|---|---|---|
-| 1 | Training: mdeberta-v3-base | The first completed run had `loss=nan` from epoch 1, and validation macro-F1 was 0.3137 (single-class predictions) | Run 03 produced no usable model | Cause: recent `transformers` versions load weights in the checkpoint's stored dtype, so the trainable weights were fp16 and AdamW diverged. Fix: `model.float()` before training, a logged parameter dtype, and an early stop on non-finite loss (first 20 steps and every epoch). The rerun trained normally (val 0.7420). Runs 02–04 used the fixed script; run 01 ran before the fix with finite losses throughout |
-| 2 | Reproducibility | `reports/dataset_summary.md` had its heading edited by hand, but `src/visualization/eda.py` still generated the old heading | Re-running EDA silently undid the edit | The generator now writes the edited heading, and re-running EDA reproduces the tracked report exactly |
+| 1 | GPU environment | The Google Colab GPU did not work, for an unknown reason | Transformer fine-tuning could not run on Colab | The benchmark was moved to Kaggle notebooks (1 × Tesla T4). The exported `multilingual_colab.csv` was reused unchanged as a private Kaggle dataset |
+| 2 | Training: mdeberta-v3-base | mdeberta took far longer than the other base models and failed several times before a usable run. The first completed run had `loss=nan` from epoch 1, and validation macro-F1 was 0.3137 (single-class predictions) | Run 03 cost repeated GPU time and, until fixed, produced no usable model | Cause: recent `transformers` versions load weights in the checkpoint's stored dtype, so the trainable weights were fp16 and AdamW diverged. Fix: `model.float()` before training, a logged parameter dtype, and an early stop on non-finite loss (first 20 steps and every epoch). The rerun trained normally (val 0.7420), but fp32 makes it slow: 16.6 min of training, about three times the other base models. Runs 02–04 used the fixed script; run 01 ran before the fix with finite losses throughout |
+| 3 | Reproducibility | `reports/dataset_summary.md` had its heading edited by hand, but `src/visualization/eda.py` still generated the old heading | Re-running EDA silently undid the edit | The generator now writes the edited heading, and re-running EDA reproduces the tracked report exactly |
 
 ## Verification
 
@@ -294,7 +295,7 @@ The full project was re-checked on 2026-12-09:
 | Check | Result |
 |---|---|
 | Unit tests (`pytest`, 49 tests) | All pass |
-| Re-ran `preprocess_text`, `run_eda`, `export_for_colab`, `train_baselines`, `evaluate_models` from the saved data | Every generated file (data CSVs, figures, fitted models, metric CSVs, tracked reports) was byte-identical to the previous run, after the heading fix in problem 2 |
+| Re-ran `preprocess_text`, `run_eda`, `export_for_colab`, `train_baselines`, `evaluate_models` from the saved data | Every generated file (data CSVs, figures, fitted models, metric CSVs, tracked reports) was byte-identical to the previous run, after the heading fix in problem 3 |
 | README figures vs data files | Row, language, label and split counts, baseline validation/test metrics, and per-language scores all match the generated files |
 | Colab/Kaggle export | 7,727 rows; split assignments identical to `multilingual_split.csv`; `model_text` equals `clean_text` (no optional preprocessing) |
 | Kaggle script | Compiles; the four notebooks embed the same script; the one-line Kaggle cell decodes to it exactly; test evaluation happens once, after reloading the best-validation checkpoint |
@@ -339,4 +340,4 @@ tests/test_*.py             14 test modules
 - The original dataset files are never overwritten and are excluded from Git, as are all files containing comment text (predictions, error exports, Kaggle outputs). The Kaggle dataset is private.
 - Source labels are mapped through the explicit configuration; the original annotations stay in the raw files.
 - Language-specific spelling, script, punctuation and emojis are preserved.
-- Transformers are not trained or downloaded locally; GPU work runs on Kaggle (or Colab).
+- Transformers are not trained or downloaded locally; GPU work runs on Kaggle (Colab's GPU did not work; see problem 1).
