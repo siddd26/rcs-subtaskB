@@ -104,6 +104,36 @@ python -m scripts.export_for_colab
 
 Upload `data/processed/multilingual_colab.csv` to your Google Drive or directly to a Colab session. The CSV has `text`, `clean_text`, `model_text`, `label`, `language`, `source_dataset`, and `split` columns. In Colab, use `model_text` as input, `label` as the binary target, and preserve the provided `train`/`validation`/`test` assignments. Do not re-split the data or use test labels for tuning. The future GPU stage may tokenize and fine-tune `FacebookAI/xlm-roberta-base` in Colab; PyTorch and Transformers remain absent from the local requirements, and no Transformer weights are downloaded locally.
 
+## Hugging Face transformer benchmark (Kaggle GPU)
+
+Four multilingual encoders are fine-tuned on Kaggle, one notebook per model, using the same exported `multilingual_colab.csv` (uploaded as a private Kaggle dataset) and the same protocol as the CPU baselines: train on `train`, select the best of 4 epochs by validation macro-F1, then evaluate that checkpoint once on `test`. Input is `model_text`, truncated to 256 tokens; seed 42.
+
+| # | Model | Why it was chosen | LR | Batch | Precision |
+|---|---|---|---:|---:|---|
+| 01 | `FacebookAI/xlm-roberta-base` | Planned project model; covers all four languages | 2e-5 | 16 | fp16 |
+| 02 | `cardiffnlp/twitter-xlm-roberta-base` | XLM-R further pre-trained on multilingual tweets; closest domain to YouTube comments | 2e-5 | 16 | fp16 |
+| 03 | `microsoft/mdeberta-v3-base` | Multilingual DeBERTa-v3; usually stronger than XLM-R at the same size | 3e-5 | 16 | fp32 |
+| 04 | `FacebookAI/xlm-roberta-large` | Largest encoder that fits a 16 GB GPU | 1e-5 | 8 × 2 accumulation | fp16 |
+
+The shared training script is [`kaggle/hf_benchmark/hf_benchmark.py`](./kaggle/hf_benchmark/hf_benchmark.py); each notebook in [`kaggle/hf_benchmark/notebooks/`](./kaggle/hf_benchmark/notebooks/) sets `SELECTED_MODEL` and runs it. Each run writes `summary.csv`, `per_language.csv`, `history_<model>.csv`, `predictions_<model>.csv`, and `run_info.json` to its own folder; downloaded copies live under `reports/results/hf_benchmark/<model>/` (Git-ignored, as predictions contain comment text). Model weights are not saved.
+
+### Approximate run time per notebook (Kaggle, 1 × Tesla T4)
+
+Training time is fine-tuning plus validation/test prediction, as recorded by the script; total is the notebook's full execution time from the Kaggle log (container start, model download, training). Time spent waiting in Kaggle's GPU queue is not included.
+
+| # | Notebook | Training time | Total notebook run time | Best epoch | Val macro-F1 | Test macro-F1 |
+|---|---|---:|---:|---:|---:|---:|
+| 01 | `rcs-subtaskB-01-xlm-roberta-base` | 5.6 min | ~6.3 min | 2 | 0.7307 | 0.7218 |
+| 02 | `rcs-subtaskB-02-twitter-xlm-roberta-base` | 5.5 min | ~6.7 min | 3 | 0.7403 | 0.7462 |
+| 03 | `rcs-subtaskB-03-mdeberta-v3-base` | 16.6 min | ~17.4 min | 2 | 0.7420 | 0.7138 |
+| 04 | `rcs-subtaskB-04-xlm-roberta-large` | 14.0 min | ~14.9 min | 4 | 0.7189 | 0.7498 |
+
+All four transformers beat the validation-selected character TF-IDF Logistic Regression baseline (0.7005 test macro-F1). By the project's selection rule (validation macro-F1), `mdeberta-v3-base` (0.7420) and `twitter-xlm-roberta-base` (0.7403) are effectively tied. On test, `xlm-roberta-large` (0.7498) and `twitter-xlm-roberta-base` (0.7462) score highest. Every number comes from one seed, and the gaps are a few points of F1, so treat the ranking as indicative only. `xlm-roberta-large` was still improving at epoch 4 and may gain from more epochs. Farsi results rest on 14 test comments and remain highly uncertain.
+
+Downloaded result archives are named after their notebook (`rcs-subtaskB-<NN>-<model>_results.zip`) and unpack to `outputs/<model>/`.
+
+The first mdeberta-v3-base run diverged to NaN loss in epoch 1. Recent `transformers` versions load the checkpoint in its stored dtype, which left fp16 master weights. The script now casts the model to fp32 before training (`model.float()`) and stops early on a non-finite loss. Runs 02–04 used the fixed script. Run 01 ran before the fix and trained normally (its losses were finite throughout).
+
 ## Setup (Windows / VS Code)
 
 The project uses the `.venv` virtual environment in the repository root. To recreate it:
@@ -137,7 +167,7 @@ The pinned local dependencies cover data processing (`pandas`, `numpy`), conserv
 
 ## Current status
 
-Stages 1 through 9 are complete: project setup, data loading/validation/combination, conservative cleaning, configurable multilingual preprocessing, EDA, reproducible group-aware splitting, CPU TF-IDF baselines, held-out evaluation/error analysis, and Colab data export are implemented and tested. Transformer fine-tuning remains intentionally reserved for a future Colab GPU session.
+Stages 1 through 9 are complete: project setup, data loading/validation/combination, conservative cleaning, configurable multilingual preprocessing, EDA, reproducible group-aware splitting, CPU TF-IDF baselines, held-out evaluation/error analysis, and Colab data export are implemented and tested. Transformer fine-tuning runs on Kaggle GPUs (see the Hugging Face transformer benchmark section); nothing is trained or downloaded locally.
 
 ## Project layout
 
@@ -158,6 +188,8 @@ src/
     traditional/  Local fitted pipelines; ignored by Git
   evaluation/{metrics,error_analysis}.py
 scripts/{inspect_datasets,clean_datasets,preprocess_text,run_eda,split_dataset,train_baselines,evaluate_models,export_for_colab}.py
+kaggle/hf_benchmark/hf_benchmark.py  Shared Kaggle GPU fine-tuning script
+kaggle/hf_benchmark/notebooks/{01_xlm-roberta-base,02_twitter-xlm-roberta-base,03_mdeberta-v3-base,04_xlm-roberta-large}.ipynb
 configs/{datasets,preprocessing,split_config,model_config}.yaml
 configs/abbreviation_dictionaries/{english,italian,dutch,farsi}.json
 reports/{figures,results,error_analysis}/  Generated files; only aggregate model evaluation Markdown is tracked
@@ -173,4 +205,4 @@ StereoQueerEval_training/  Original supplied TSV files (local only)
 - Original dataset files are never overwritten and are ignored by Git.
 - Source `hate_speech` labels are mapped using the explicit configuration; the original annotations are preserved in raw files.
 - Preserve language-specific spelling, script, punctuation, and emojis in future preprocessing.
-- Do not train or download XLM-RoBERTa locally; transformer work belongs in Colab.
+- Do not train or download transformer models locally; transformer work runs on Kaggle (or Colab) GPUs.
