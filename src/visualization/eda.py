@@ -196,7 +196,7 @@ def write_figures(frame: pd.DataFrame, output_directory: Path) -> None:
 def build_summary_markdown(summary: dict[str, Any]) -> str:
     """Render aggregate EDA results without including raw comment examples."""
     lines = [
-        "# Dataset summary",
+        "# Exploratory data analysis report",
         "",
         "All statistics below are computed from the current preprocessed dataset. "
         "Vocabulary lists are kept separate by language.",
