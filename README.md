@@ -198,7 +198,7 @@ The protocol is the same as for the baselines. Training uses `train`; the best o
 ### How it is organised
 
 - **Shared script:** [`kaggle/hf_benchmark/hf_benchmark.py`](./kaggle/hf_benchmark/hf_benchmark.py) holds all the training code.
-- **Notebooks:** each one in [`kaggle/hf_benchmark/notebooks/`](./kaggle/hf_benchmark/notebooks/) sets `SELECTED_MODEL` and runs the script. On Kaggle the script cell holds the same code compressed onto one line (see [Problems faced](#problems-faced-and-how-they-were-resolved)).
+- **Notebooks:** each one in [`kaggle/hf_benchmark/notebooks/`](./kaggle/hf_benchmark/notebooks/) sets `SELECTED_MODEL` and runs the script. On Kaggle the script cell holds the same code zlib-compressed and base64-encoded on one line, because pasting multi-line code into the browser editor broke its indentation; it decodes exactly to `hf_benchmark.py`.
 - **Input:** `multilingual_colab.csv`, uploaded as a **private** Kaggle dataset, because it contains raw comments.
 - **Outputs per run:** `summary.csv`, `per_language.csv`, `history_<model>.csv`, `predictions_<model>.csv`, and `run_info.json`. Model weights are not saved.
 - **Downloads:** each run's outputs are downloaded as `rcs-subtaskB-<NN>-<model>_results.zip` and unpacked into `reports/results/hf_benchmark/<model>/`. That folder is Git-ignored because the predictions contain comment text.
@@ -284,15 +284,9 @@ What the metrics show:
 
 | # | Stage | Problem | Impact | Resolution |
 |---|---|---|---|---|
-| 1 | Kaggle setup | No Kaggle API token was available on the machine | The Kaggle CLI could not be used to upload data, push notebooks or download outputs | Everything was done through the Kaggle website: dataset upload, notebook forks, "Save & Run All", and output download |
-| 2 | Kaggle setup | GPU accelerator was greyed out | Notebooks could not use a GPU | The Kaggle account was phone-verified, which unlocks GPUs and internet access |
-| 3 | Kaggle notebook editor | Pasting the multi-line script into the browser editor broke its indentation | Pasted code failed to run | The script cell holds the same script, zlib-compressed and base64-encoded on one line, run with `exec`. The readable script is in `kaggle/hf_benchmark/hf_benchmark.py`, and a check confirmed that the encoded cell decodes to exactly that file |
-| 4 | Kaggle scheduling | Kaggle allows at most 2 batch GPU sessions at once, and queued runs count toward the limit ("GPU Session cap reached") | Runs 03 and 04 could not be submitted until a slot was free | Runs were submitted in pairs, and the next one was started when a slot freed |
-| 5 | Kaggle scheduling | Runs 02 and 03 sat in "Queued" for over 1.5 hours even with a slot free | The benchmark stalled | The queued sessions were cancelled and resubmitted; each started immediately. Notebook 02 therefore has cancelled versions before the successful one |
-| 6 | Training: mdeberta-v3-base | The first completed run had `loss=nan` from epoch 1, and validation macro-F1 was 0.3137 (single-class predictions) | Run 03 produced no usable model | Cause: recent `transformers` versions load weights in the checkpoint's stored dtype, so the trainable weights were fp16 and AdamW diverged. Fix: `model.float()` before training, a logged parameter dtype, and an early stop on non-finite loss (first 20 steps and every epoch). The rerun trained normally (val 0.7420). Runs 02–04 used the fixed script; run 01 ran before the fix with finite losses throughout |
-| 7 | Downloading outputs | Kaggle output zips arrived minutes after the click, under changing names (`results.zip`, `results 02.zip`, `NN_results.zip`), and one click produced a duplicate | It was unclear which zip belonged to which model | All four outputs were downloaded again and renamed `rcs-subtaskB-<NN>-<model>_results.zip`. Each zip was checked by listing its contents and recomputing test macro-F1 from its 1,147 predictions; all four match their summaries exactly. Older ambiguous zips were moved aside |
-| 8 | Reproducibility | `reports/dataset_summary.md` had its heading edited by hand, but `src/visualization/eda.py` still generated the old heading | Re-running EDA silently undid the edit | The generator now writes the edited heading, and re-running EDA reproduces the tracked report exactly |
-| 9 | Verification | The original training TSVs are not in `StereoQueerEval_training/`; the local copy is a password-protected zip | Inspection, cleaning and splitting could not be re-run from raw files during verification | Those stages were checked through their saved outputs and the tracked reports; see [Verification](#verification) |
+| 1 | Training: mdeberta-v3-base | The first completed run had `loss=nan` from epoch 1, and validation macro-F1 was 0.3137 (single-class predictions) | Run 03 produced no usable model | Cause: recent `transformers` versions load weights in the checkpoint's stored dtype, so the trainable weights were fp16 and AdamW diverged. Fix: `model.float()` before training, a logged parameter dtype, and an early stop on non-finite loss (first 20 steps and every epoch). The rerun trained normally (val 0.7420). Runs 02–04 used the fixed script; run 01 ran before the fix with finite losses throughout |
+| 2 | Reproducibility | `reports/dataset_summary.md` had its heading edited by hand, but `src/visualization/eda.py` still generated the old heading | Re-running EDA silently undid the edit | The generator now writes the edited heading, and re-running EDA reproduces the tracked report exactly |
+| 3 | Verification | The original training TSVs are not in `StereoQueerEval_training/`; the local copy is a password-protected zip | Inspection, cleaning and splitting could not be re-run from raw files during verification | Those stages were checked through their saved outputs and the tracked reports; see [Verification](#verification) |
 
 ## Verification
 
@@ -301,12 +295,12 @@ The full project was re-checked on 2026-12-09:
 | Check | Result |
 |---|---|
 | Unit tests (`pytest`, 49 tests) | All pass |
-| Re-ran `preprocess_text`, `run_eda`, `export_for_colab`, `train_baselines`, `evaluate_models` from the saved data | Every generated file (data CSVs, figures, fitted models, metric CSVs, tracked reports) was byte-identical to the previous run, after the heading fix in problem 8 |
+| Re-ran `preprocess_text`, `run_eda`, `export_for_colab`, `train_baselines`, `evaluate_models` from the saved data | Every generated file (data CSVs, figures, fitted models, metric CSVs, tracked reports) was byte-identical to the previous run, after the heading fix in problem 2 |
 | README figures vs data files | Row, language, label and split counts, baseline validation/test metrics, and per-language scores all match the generated files |
 | Colab/Kaggle export | 7,727 rows; split assignments identical to `multilingual_split.csv`; `model_text` equals `clean_text` (no optional preprocessing) |
 | Kaggle script | Compiles; the four notebooks embed the same script; the one-line Kaggle cell decodes to it exactly; test evaluation happens once, after reloading the best-validation checkpoint |
 | Kaggle outputs | All four runs have 1,147 test predictions, finite training losses and no recorded failures. Recomputed test macro-F1 matches each `summary.csv` |
-| Not re-run | `inspect_datasets`, `clean_datasets`, `split_dataset`, because the raw TSVs were unavailable (problem 9). Their outputs are consistent with the reports. The Kaggle training itself was not repeated |
+| Not re-run | `inspect_datasets`, `clean_datasets`, `split_dataset`, because the raw TSVs were unavailable (problem 3). Their outputs are consistent with the reports. The Kaggle training itself was not repeated |
 
 ## Project layout
 
