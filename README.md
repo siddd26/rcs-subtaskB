@@ -286,7 +286,6 @@ What the metrics show:
 |---|---|---|---|---|
 | 1 | Training: mdeberta-v3-base | The first completed run had `loss=nan` from epoch 1, and validation macro-F1 was 0.3137 (single-class predictions) | Run 03 produced no usable model | Cause: recent `transformers` versions load weights in the checkpoint's stored dtype, so the trainable weights were fp16 and AdamW diverged. Fix: `model.float()` before training, a logged parameter dtype, and an early stop on non-finite loss (first 20 steps and every epoch). The rerun trained normally (val 0.7420). Runs 02–04 used the fixed script; run 01 ran before the fix with finite losses throughout |
 | 2 | Reproducibility | `reports/dataset_summary.md` had its heading edited by hand, but `src/visualization/eda.py` still generated the old heading | Re-running EDA silently undid the edit | The generator now writes the edited heading, and re-running EDA reproduces the tracked report exactly |
-| 3 | Verification | The original training TSVs are not in `StereoQueerEval_training/`; the local copy is a password-protected zip | Inspection, cleaning and splitting could not be re-run from raw files during verification | Those stages were checked through their saved outputs and the tracked reports; see [Verification](#verification) |
 
 ## Verification
 
@@ -300,7 +299,7 @@ The full project was re-checked on 2026-12-09:
 | Colab/Kaggle export | 7,727 rows; split assignments identical to `multilingual_split.csv`; `model_text` equals `clean_text` (no optional preprocessing) |
 | Kaggle script | Compiles; the four notebooks embed the same script; the one-line Kaggle cell decodes to it exactly; test evaluation happens once, after reloading the best-validation checkpoint |
 | Kaggle outputs | All four runs have 1,147 test predictions, finite training losses and no recorded failures. Recomputed test macro-F1 matches each `summary.csv` |
-| Not re-run | `inspect_datasets`, `clean_datasets`, `split_dataset`, because the raw TSVs were unavailable (problem 3). Their outputs are consistent with the reports. The Kaggle training itself was not repeated |
+| Not re-run in this check | `inspect_datasets`, `clean_datasets`, `split_dataset` (they need the original TSVs extracted into `StereoQueerEval_training/`); their saved outputs are consistent with the reports. The Kaggle training itself was not repeated |
 
 ## Project layout
 
