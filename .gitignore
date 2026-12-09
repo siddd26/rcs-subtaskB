@@ -8,7 +8,6 @@ __pycache__/
 !.env.example
 
 # Preserve original datasets locally; do not commit them.
-StereoQueerEval_training/
 data/raw/
 
 # Ignore generated data, plots, reports, and model artifacts.

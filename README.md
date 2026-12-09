@@ -58,7 +58,7 @@ py -3.9 -m venv .venv
 pytest -v
 ```
 
-The local pipeline needs the original TSV files in `StereoQueerEval_training/` (paths in `configs/datasets.yaml`; the folder is Git-ignored). Run the stages in this order:
+The local pipeline needs the original TSV files in `data/raw/<language>/` (paths in `configs/datasets.yaml`; the folder is Git-ignored). Run the stages in this order:
 
 ```powershell
 python -m scripts.inspect_datasets   # validate sources, write data/interim/multilingual_combined.csv
@@ -197,8 +197,9 @@ The protocol is the same as for the baselines. Training uses `train`; the best o
 
 ### How it is organised
 
-- **Shared script:** [`kaggle/hf_benchmark/hf_benchmark.py`](./kaggle/hf_benchmark/hf_benchmark.py) holds all the training code.
-- **Notebooks:** each one in [`kaggle/hf_benchmark/notebooks/`](./kaggle/hf_benchmark/notebooks/) sets `SELECTED_MODEL` and runs the script. On Kaggle the script cell holds the same code zlib-compressed and base64-encoded on one line, because pasting multi-line code into the browser editor broke its indentation; it decodes exactly to `hf_benchmark.py`.
+- **Shared script:** [`scripts/hf_benchmark.py`](./scripts/hf_benchmark.py) holds all the training code.
+- **Data build:** [`scripts/build_kaggle_data.py`](./scripts/build_kaggle_data.py) rebuilds `multilingual_colab.csv` on Kaggle from the original TSVs with the project pipeline and checks it against the local export.
+- **Notebooks:** [`notebooks/kaggle/`](./notebooks/kaggle/) holds one notebook per run; each clones this repository at a fixed commit, builds the data and runs the script.
 - **Input:** `multilingual_colab.csv`, uploaded as a **private** Kaggle dataset, because it contains raw comments.
 - **Outputs per run:** `summary.csv`, `per_language.csv`, `history_<model>.csv`, `predictions_<model>.csv`, and `run_info.json`. Model weights are not saved.
 - **Downloads:** each run's outputs are downloaded as `rcs-subtaskB-<NN>-<model>_results.zip` and unpacked into `reports/results/hf_benchmark/<model>/`. That folder is Git-ignored because the predictions contain comment text.
@@ -300,16 +301,16 @@ The full project was re-checked on 2026-12-09:
 | Colab/Kaggle export | 7,727 rows; split assignments identical to `multilingual_split.csv`; `model_text` equals `clean_text` (no optional preprocessing) |
 | Kaggle script | Compiles; the four notebooks embed the same script; the one-line Kaggle cell decodes to it exactly; test evaluation happens once, after reloading the best-validation checkpoint |
 | Kaggle outputs | All four runs have 1,147 test predictions, finite training losses and no recorded failures. Recomputed test macro-F1 matches each `summary.csv` |
-| Not re-run in this check | `inspect_datasets`, `clean_datasets`, `split_dataset` (they need the original TSVs extracted into `StereoQueerEval_training/`); their saved outputs are consistent with the reports. The Kaggle training itself was not repeated |
+| Not re-run in this check | `inspect_datasets`, `clean_datasets`, `split_dataset` (they need the original TSVs in `data/raw/<language>/`); their saved outputs are consistent with the reports. The Kaggle training itself was not repeated |
 
 ## Project layout
 
 ```text
-StereoQueerEval_training/   Original TSV files (local only, Git-ignored)
 configs/
   {datasets,preprocessing,split_config,model_config}.yaml
   abbreviation_dictionaries/{english,italian,dutch,farsi}.json
-data/                       Generated locally; Git-ignored
+data/                       Local only; Git-ignored
+  raw/{english,italian,dutch,farsi}/   Original TSV files
   interim/multilingual_combined.csv
   processed/multilingual_{cleaned,preprocessed,split,colab}.csv
 src/
@@ -319,10 +320,10 @@ src/
   models/traditional_models.py
   evaluation/{metrics,error_analysis}.py
 scripts/{inspect_datasets,clean_datasets,preprocess_text,run_eda,split_dataset,train_baselines,evaluate_models,export_for_colab}.py
+scripts/build_kaggle_data.py   Rebuilds the training CSV on Kaggle from the original TSVs
+scripts/hf_benchmark.py        Kaggle GPU fine-tuning script
 notebooks/{01_dataset_inspection,02_exploratory_data_analysis,03_traditional_ml_experiments,04_error_analysis}.ipynb
-kaggle/hf_benchmark/
-  hf_benchmark.py           Shared Kaggle GPU fine-tuning script
-  notebooks/{01_xlm-roberta-base,02_twitter-xlm-roberta-base,03_mdeberta-v3-base,04_xlm-roberta-large}.ipynb
+notebooks/kaggle/{mdeberta-v3-base,mdeberta-v3-base_context}.ipynb
 models/traditional/         Fitted baseline pipelines (Git-ignored)
 reports/
   dataset_summary.md, preprocessing_comparison.md, split_report.md   Tracked
