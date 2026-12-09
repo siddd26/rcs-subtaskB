@@ -130,10 +130,14 @@ def split_dataset(
         raise ValueError("fold_count must exceed validation_folds + test_folds")
     if frame[["clean_text", "label", "language", "source_group"]].isna().any().any():
         raise ValueError("Split input contains missing text, labels, languages, or groups")
-    if not set(frame["label"].unique()) <= {0, 1}:
-        raise ValueError("Split labels must be binary (0 or 1)")
+    if not set(frame["label"].unique()) <= {0, 1, 2}:
+        raise ValueError("Split labels must be 0, 1, or 2")
 
-    strata = frame["language"].astype(str) + "_" + frame["label"].astype(str)
+    # Stratify by language and hate / not-hate. The full class label is too sparse
+    # for Farsi (17 implicit comments, fewer than fold_count), and this keeps the
+    # split identical to the one used before the multiclass relabelling.
+    hate_flag = (frame["label"].astype(int) > 0).astype(int)
+    strata = frame["language"].astype(str) + "_" + hate_flag.astype(str)
     stratum_counts = strata.value_counts()
     too_small = stratum_counts[stratum_counts < fold_count]
     if not too_small.empty:

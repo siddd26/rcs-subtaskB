@@ -5,6 +5,8 @@ from typing import Any, Iterable
 
 import pandas as pd
 
+from src.preprocessing.label_mapping import LABEL_IDS
+
 
 def validate_source_dataset(
     frame: pd.DataFrame,
@@ -54,5 +56,5 @@ def validate_unified_dataset(frame: pd.DataFrame) -> None:
         raise ValueError("Unified dataset contains missing labels")
 
     labels = set(frame["label"].unique())
-    if not labels <= {0, 1}:
-        raise ValueError(f"Unified dataset contains non-binary labels: {sorted(labels)}")
+    if not labels <= set(LABEL_IDS):
+        raise ValueError(f"Unified dataset contains invalid labels: {sorted(labels)}")

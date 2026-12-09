@@ -6,7 +6,6 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
-from src.preprocessing.emoji_processing import convert_emojis_to_text
 from src.preprocessing.text_preprocessing import preprocess_text
 from src.preprocessing.text_preprocessing import process_dataframe
 
@@ -19,10 +18,10 @@ DICTIONARY_DIR = ROOT / "configs" / "abbreviation_dictionaries"
 COMPARISON_PATH = ROOT / "reports" / "preprocessing_comparison.md"
 
 SYNTHETIC_EXAMPLES = {
-    "en": "u are sooooo kind 😂!!!",
-    "it": "cmq sei feliceeee 😂!!!",
-    "nl": "mss, dat is leuuuk 😀!!!",
-    "fa": "من خوشحال شدم 😂!!!",
+    "en": "u are sooooo kind 😂😂😂!!!! \u2026 www.example.com",
+    "it": "cmq sei feliceeee 🏳\ufe0f\u200d🌈!!!",
+    "nl": "mss, dat is leuuuk 🤮🤮.....",
+    "fa": "\u0645\u0646 \u062e\u0648\u0634\u062d\u0627\u0644 \u0634\u062f\u0645 \u064a\u0643\u200c\u0647\u0627 😂!!!",
 }
 DICTIONARY_FILES = {
     "en": "english.json",
@@ -48,43 +47,45 @@ def load_abbreviation_dictionaries() -> dict[str, dict[str, str]]:
 
 
 def build_comparison_report(config, dictionaries) -> str:
+    defaults = config["defaults"]
+    enabled = [key for key, value in defaults.items() if value not in (False, None, "preserve")]
     lines = [
         "# Preprocessing comparison",
         "",
         "Examples below are synthetic and illustrative, not copied from the datasets.",
-        "Transformations are opt-in; the default configuration preserves the cleaned text.",
+        "`model_text` uses the configured steps in `configs/preprocessing.yaml`; "
+        "`text` and `clean_text` keep the source comment unchanged.",
         "",
-        "| Language | Synthetic input | Emoji preserved | Emoji as text | Optional conservative transforms |",
+        "Enabled settings: " + ", ".join(f"`{key}`" for key in enabled) + ".",
+        "",
+        "| Language | Synthetic input | Configured `model_text` | Same, emoji preserved | Same, with abbreviation expansion |",
         "|---|---|---|---|---|",
     ]
-    defaults = config["defaults"]
     for language, example in SYNTHETIC_EXAMPLES.items():
-        base_settings = {**defaults, **config.get("languages", {}).get(language, {})}
-        expanded_settings = {
-            **base_settings,
-            "expand_abbreviations": True,
-            "repeated_character_reduction": True,
-            "repeated_punctuation_reduction": True,
-        }
-        demojized_settings = {**base_settings, "emoji_mode": "demojize"}
-        abbreviation_text = preprocess_text(
+        settings = {**defaults, **config.get("languages", {}).get(language, {})}
+        configured = preprocess_text(
+            example, language, settings, abbreviations=dictionaries.get(language, {})
+        )
+        preserved = preprocess_text(
+            example, language, {**settings, "emoji_mode": "preserve"}
+        )
+        expanded = preprocess_text(
             example,
             language,
-            expanded_settings,
+            {**settings, "expand_abbreviations": True},
             abbreviations=dictionaries.get(language, {}),
         )
-        preserved = preprocess_text(example, language, base_settings)
-        demojized = preprocess_text(example, language, demojized_settings)
         lines.append(
-            f"| {language} | {example} | {preserved} | {demojized} | {abbreviation_text} |"
+            f"| {language} | {example} | {configured} | {preserved} | {expanded} |"
         )
     lines.extend(
         [
             "",
-            "Emoji sequences are detected with the `emoji` package and are preserved by default. "
-            "Demojizing is an alternative model-text representation, not a replacement for the source.",
-            "Repeated characters and punctuation are unchanged by default; optional reduction is "
-            "limited to two repeated characters/punctuation marks.",
+            "Emoji sequences become English names (e.g. ` :rainbow flag: `) so the "
+            "tokenizer sees words and all languages share the same emoji representation. "
+            "Elongated letters and repeated emoji are cut to two, `!!!!` to `!!`, and "
+            "long dot runs to `...`; digits are never shortened. Persian ZWNJ is kept. "
+            "Abbreviation expansion and spelling substitution stay disabled.",
             "",
         ]
     )

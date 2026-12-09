@@ -1,16 +1,31 @@
+# Model-input preprocessing (`model_text`). `text` and `clean_text` are never changed.
+# Choices are based on what occurs in the comments (see reports/preprocessing_comparison.md).
 defaults:
-  ftfy_repair: false
-  unicode_form: null
-  whitespace_normalization: false
-  normalize_urls: false
-  normalize_mentions: false
-  emoji_mode: preserve
+  # Encoding repair; in this data it mostly straightens curly quotes.
+  ftfy_repair: true
+  # NFKC folds compatibility characters (e.g. ellipsis, double exclamation mark,
+  # full-width punctuation) into plain forms. It does not touch Persian letters or ZWNJ.
+  unicode_form: NFKC
+  # Collapse spaces introduced by the steps below.
+  whitespace_normalization: true
+  # Placeholders for links and @handles (rare in training, common in new YouTube data).
+  normalize_urls: true
+  normalize_mentions: true
+  # Emojis become English names (" :face vomiting: ", " :rainbow flag: "), so the
+  # tokenizer sees words instead of unknown symbols and every language shares them.
+  emoji_mode: demojize
+  # Off: the dictionaries are small and unverified, and transformers handle slang.
   expand_abbreviations: false
   normalize_spelling: false
-  repeated_character_reduction: false
+  # "soooo" -> "soo", repeated emoji kept twice; digits are never shortened.
+  repeated_character_reduction: true
   max_repeated_characters: 2
-  repeated_punctuation_reduction: false
-  normalize_persian_characters: false
+  # "!!!!" -> "!!", "...." -> "..."; a normal ellipsis is kept.
+  repeated_punctuation_reduction: true
+  # Arabic yeh/kaf -> Persian yeh/kaf (applies to Persian rows only).
+  normalize_persian_characters: true
+  # Remove zero-width and bidi marks left around emoji; Persian ZWNJ is kept.
+  remove_invisible_characters: true
 
 languages:
   en: {}

@@ -14,8 +14,18 @@ from src.preprocessing.spelling_normalisation import normalise_spelling
 SUPPORTED_LANGUAGES = {"en", "it", "nl", "fa"}
 _URL_PATTERN = regex.compile(r"(?i)\b(?:https?://|www\.)\S+")
 _MENTION_PATTERN = regex.compile(r"(?<![\p{L}\p{N}_])@[\p{L}\p{N}_]+")
-_REPEATED_CHARACTER_PATTERN = regex.compile(r"(?P<char>\X)(?P=char){2,}")
-_REPEATED_PUNCTUATION_PATTERN = regex.compile(r"([!?.,])\1{2,}")
+# Elongated letters and repeated emoji ("soooo", repeated emoji); digits and
+# punctuation are excluded so numbers such as "2000" stay intact.
+_REPEATED_CHARACTER_PATTERN = regex.compile(
+    r"(?P<char>(?=[\p{L}\p{Extended_Pictographic}])\X)(?P=char){2,}"
+)
+_REPEATED_PUNCTUATION_PATTERN = regex.compile(r"([!?,])\1{2,}")
+_LONG_ELLIPSIS_PATTERN = regex.compile(r"\.{4,}")
+# Zero-width space/joiner, word joiner, BOM, variation selectors and bidi marks.
+# ZWNJ (U+200C) is kept because it is meaningful in Persian orthography.
+_INVISIBLE_PATTERN = regex.compile(
+    "[\u200b\u200d\u2060\ufeff\ufe0e\ufe0f\u200e\u200f]"
+)
 
 
 def preprocess_text(
@@ -65,15 +75,19 @@ def preprocess_text(
         )
     if settings.get("repeated_punctuation_reduction", False):
         result = _REPEATED_PUNCTUATION_PATTERN.sub(r"\1\1", result)
-
-    if settings.get("whitespace_normalization", False):
-        result = regex.sub(r"\s+", " ", result).strip()
+        result = _LONG_ELLIPSIS_PATTERN.sub("...", result)
 
     emoji_mode = settings.get("emoji_mode", "preserve")
     if emoji_mode == "demojize":
         result = convert_emojis_to_text(result)
     elif emoji_mode != "preserve":
         raise ValueError(f"Unsupported emoji mode: {emoji_mode}")
+
+    if settings.get("remove_invisible_characters", False):
+        result = _INVISIBLE_PATTERN.sub("", result)
+
+    if settings.get("whitespace_normalization", False):
+        result = regex.sub(r"\s+", " ", result).strip()
 
     return result
 

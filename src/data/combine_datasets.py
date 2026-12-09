@@ -13,8 +13,8 @@ def combine_datasets(
     datasets: Mapping[str, pd.DataFrame],
     config: Mapping[str, Any],
 ) -> pd.DataFrame:
-    """Create `text`, binary `label`, `language`, and `source_dataset` columns."""
-    mapping = config["binary_label_mapping"]
+    """Create `text`, multiclass `label`, `language`, and `source_dataset` columns."""
+    mapping = config["label_mapping"]
     required_columns = config["required_source_columns"]
     text_column = config["columns"]["text"]
     label_column = config["columns"]["hate_speech"]

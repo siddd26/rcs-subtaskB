@@ -1,15 +1,21 @@
-"""Fine-tune and compare four Hugging Face encoders on Kaggle GPU.
+"""Fine-tune Hugging Face encoders on Kaggle GPU for Subtask B (multiclass hate speech).
+
+Labels: 0 NOT_HATE, 1 IMPLICIT_HATE, 2 EXPLICIT_HATE.
 
 Protocol (matches the local baselines):
 - train on the `train` split only;
 - pick the best epoch by validation macro-F1;
 - evaluate that checkpoint once on the held-out `test` split.
 
+Input: `multilingual_colab.csv` (path in DATA_PATH, else searched under /kaggle).
+USE_CONTEXT=1 adds the video title and description (`context_text`) as a second
+segment after the comment.
+
 Outputs (written to /kaggle/working/outputs):
 - summary.csv                 one row per model, validation + test metrics
 - per_language.csv            per-model, per-split, per-language metrics
 - history_<model>.csv         per-epoch training loss and validation metrics
-- predictions_<model>.csv     test predictions with HATE probability
+- predictions_<model>.csv     validation and test predictions with class probabilities
 - run_info.json               environment, hyperparameters, timings
 Model weights are not saved, to keep the output small.
 """
@@ -27,9 +33,7 @@ import torch
 from sklearn.metrics import (
     accuracy_score,
     confusion_matrix,
-    f1_score,
-    precision_score,
-    recall_score,
+    precision_recall_fscore_support,
 )
 from torch.utils.data import DataLoader, Dataset
 from transformers import (
@@ -40,8 +44,12 @@ from transformers import (
 
 SEED = 42
 MAX_LENGTH = 256
+CONTEXT_MAX_LENGTH = 384
 TEXT_COLUMN = "model_text"
+CONTEXT_COLUMN = "context_text"
 OUTPUT_DIR = "/kaggle/working/outputs"
+LABEL_NAMES = ["NOT_HATE", "IMPLICIT_HATE", "EXPLICIT_HATE"]
+LABELS = list(range(len(LABEL_NAMES)))
 
 # name, learning rate, batch size, grad accumulation, epochs, use fp16
 MODELS = [
@@ -64,17 +72,39 @@ def set_seed(seed):
 
 
 def find_data():
-    matches = glob.glob("/kaggle/input/**/multilingual_colab.csv", recursive=True)
-    if not matches:
-        raise FileNotFoundError("multilingual_colab.csv not found under /kaggle/input")
-    return matches[0]
+    explicit = os.environ.get("DATA_PATH")
+    if explicit:
+        return explicit
+    for pattern in (
+        "/kaggle/working/**/multilingual_colab.csv",
+        "/kaggle/input/**/multilingual_colab.csv",
+    ):
+        matches = glob.glob(pattern, recursive=True)
+        if matches:
+            return matches[0]
+    raise FileNotFoundError("multilingual_colab.csv not found under /kaggle")
+
+
+def use_context():
+    value = globals().get("USE_CONTEXT", os.environ.get("USE_CONTEXT", "0"))
+    return str(value).strip().lower() in {"1", "true", "yes"}
 
 
 class TextDataset(Dataset):
     def __init__(self, frame, tokenizer):
-        self.encodings = tokenizer(
-            frame[TEXT_COLUMN].tolist(), truncation=True, max_length=MAX_LENGTH
-        )
+        if use_context():
+            # Comment first, video title/description second; the longer segment is
+            # truncated first, so short comments are kept whole.
+            self.encodings = tokenizer(
+                frame[TEXT_COLUMN].tolist(),
+                frame[CONTEXT_COLUMN].tolist(),
+                truncation="longest_first",
+                max_length=CONTEXT_MAX_LENGTH,
+            )
+        else:
+            self.encodings = tokenizer(
+                frame[TEXT_COLUMN].tolist(), truncation=True, max_length=MAX_LENGTH
+            )
         self.labels = frame["label"].astype(int).tolist()
 
     def __len__(self):
@@ -97,21 +127,31 @@ def make_collate(tokenizer):
 
 
 def metrics(y_true, y_pred):
+    """Macro scores average all classes (missing classes count as 0, as in sklearn)."""
     y_true = np.asarray(y_true)
     y_pred = np.asarray(y_pred)
-    tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=[0, 1]).ravel()
-    return {
+    precision, recall, f1, support = precision_recall_fscore_support(
+        y_true, y_pred, labels=LABELS, zero_division=0
+    )
+    confusion = confusion_matrix(y_true, y_pred, labels=LABELS)
+    result = {
         "n": int(len(y_true)),
-        "macro_f1": f1_score(y_true, y_pred, average="macro", zero_division=0),
+        "macro_f1": float(np.mean(f1)),
         "accuracy": accuracy_score(y_true, y_pred),
-        "hate_precision": precision_score(y_true, y_pred, zero_division=0),
-        "hate_recall": recall_score(y_true, y_pred, zero_division=0),
-        "hate_f1": f1_score(y_true, y_pred, zero_division=0),
-        "tn": int(tn),
-        "fp": int(fp),
-        "fn": int(fn),
-        "tp": int(tp),
+        "macro_precision": float(np.mean(precision)),
+        "macro_recall": float(np.mean(recall)),
     }
+    for index, name in enumerate(LABEL_NAMES):
+        key = name.lower()
+        result[f"{key}_f1"] = float(f1[index])
+        result[f"{key}_precision"] = float(precision[index])
+        result[f"{key}_recall"] = float(recall[index])
+        result[f"{key}_support"] = int(support[index])
+    # Confusion matrix cells: cm_<true>_<predicted>
+    for true_index in LABELS:
+        for pred_index in LABELS:
+            result[f"cm_{true_index}_{pred_index}"] = int(confusion[true_index, pred_index])
+    return result
 
 
 @torch.no_grad()
@@ -123,7 +163,7 @@ def predict(model, loader, device, use_fp16):
         batch.pop("labels")
         with torch.autocast("cuda", dtype=torch.float16, enabled=use_fp16):
             logits = model(**batch).logits
-        probabilities.append(torch.softmax(logits.float(), dim=-1)[:, 1].cpu().numpy())
+        probabilities.append(torch.softmax(logits.float(), dim=-1).cpu().numpy())
     return np.concatenate(probabilities)
 
 
@@ -145,9 +185,9 @@ def run_model(spec, frames, device):
     tokenizer = load_tokenizer(name)
     model = AutoModelForSequenceClassification.from_pretrained(
         name,
-        num_labels=2,
-        id2label={0: "NOT_HATE", 1: "HATE"},
-        label2id={"NOT_HATE": 0, "HATE": 1},
+        num_labels=len(LABEL_NAMES),
+        id2label=dict(enumerate(LABEL_NAMES)),
+        label2id={name: index for index, name in enumerate(LABEL_NAMES)},
         ignore_mismatched_sizes=True,  # cardiffnlp checkpoints may carry a head
     )
     # Recent transformers load weights in the checkpoint's stored dtype; keep the
@@ -208,7 +248,7 @@ def run_model(spec, frames, device):
                 optimizer.zero_grad()
 
         val_prob = predict(model, loaders["validation"], device, use_fp16)
-        val_metrics = metrics(frames["validation"]["label"], (val_prob >= 0.5).astype(int))
+        val_metrics = metrics(frames["validation"]["label"], val_prob.argmax(axis=1))
         row = {
             "epoch": epoch,
             "train_loss": running_loss / len(loaders["train"]),
@@ -233,10 +273,11 @@ def run_model(spec, frames, device):
 
     per_language_rows = []
     split_metrics = {}
+    prediction_parts = []
     for split in ("validation", "test"):
         frame = frames[split]
         prob = predict(model, loaders[split], device, use_fp16)
-        pred = (prob >= 0.5).astype(int)
+        pred = prob.argmax(axis=1)
         split_metrics[split] = metrics(frame["label"], pred)
         for language in ["en", "it", "nl", "fa"]:
             mask = (frame["language"] == language).to_numpy()
@@ -249,11 +290,16 @@ def run_model(spec, frames, device):
                         **metrics(frame["label"].to_numpy()[mask], pred[mask]),
                     }
                 )
-        if split == "test":
-            out = frame[["language", "source_dataset", TEXT_COLUMN, "label"]].copy()
-            out["prediction"] = pred
-            out["hate_probability"] = prob
-            out.to_csv(f"{OUTPUT_DIR}/predictions_{short}.csv", index=False)
+        out = frame[["language", "source_dataset", TEXT_COLUMN, "label"]].copy()
+        out.insert(0, "split", split)
+        out["prediction"] = pred
+        for index, label_name in enumerate(LABEL_NAMES):
+            out[f"prob_{label_name.lower()}"] = prob[:, index]
+        prediction_parts.append(out)
+
+    pd.concat(prediction_parts, ignore_index=True).to_csv(
+        f"{OUTPUT_DIR}/predictions_{short}.csv", index=False
+    )
 
     elapsed = time.time() - started
     summary = {
@@ -286,15 +332,25 @@ def main():
         MODELS = [spec for spec in MODELS if spec[0] == selected]
         if not MODELS:
             raise ValueError(f"Unknown SELECTED_MODEL: {selected}")
-        OUTPUT_DIR = f"{OUTPUT_DIR}/{selected.split('/')[-1]}"
+        suffix = "_context" if use_context() else ""
+        OUTPUT_DIR = f"{OUTPUT_DIR}/{selected.split('/')[-1]}{suffix}"
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if device.type != "cuda":
         raise RuntimeError("GPU is required; enable a GPU accelerator for this kernel")
     print("GPU:", torch.cuda.get_device_name(0))
 
-    data = pd.read_csv(find_data(), keep_default_na=False)
+    data_path = find_data()
+    print("data:", data_path, "| use_context:", use_context(), flush=True)
+    data = pd.read_csv(data_path, keep_default_na=False)
     data["label"] = data["label"].astype(int)
+    found = sorted(data["label"].unique())
+    if found != LABELS:
+        raise ValueError(
+            f"Expected Subtask B labels {LABELS} ({LABEL_NAMES}), found {found}. "
+            "Upload the current multilingual_colab.csv export."
+        )
+    print(data.groupby("split")["label"].value_counts().unstack().to_string())
     frames = {
         split: data[data["split"] == split].reset_index(drop=True)
         for split in ("train", "validation", "test")
@@ -326,9 +382,11 @@ def main():
                 "torch": torch.__version__,
                 "transformers": transformers.__version__,
                 "seed": SEED,
-                "max_length": MAX_LENGTH,
+                "max_length": CONTEXT_MAX_LENGTH if use_context() else MAX_LENGTH,
                 "text_column": TEXT_COLUMN,
+                "context_column": CONTEXT_COLUMN if use_context() else None,
                 "selection": "best epoch by validation macro-F1; test evaluated once",
+                "labels": LABEL_NAMES,
                 "models": [
                     {
                         "name": n,
@@ -352,7 +410,7 @@ def main():
         print(
             table[
                 ["model", "best_epoch", "val_macro_f1", "test_macro_f1", "test_accuracy",
-                 "test_hate_precision", "test_hate_recall", "minutes"]
+                 "test_macro_precision", "test_macro_recall", "minutes"]
             ].to_string(index=False)
         )
 
