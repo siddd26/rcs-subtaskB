@@ -12,4 +12,5 @@ def test_emoji_detection_preserves_sequences():
 
 
 def test_emoji_conversion_is_available_as_an_optional_representation():
-    assert convert_emojis_to_text("I \u2764\ufe0f this") == "I :red_heart: this"
+    assert convert_emojis_to_text("I \u2764\ufe0f this") == "I  :red heart:  this"
+    assert convert_emojis_to_text("\U0001f92e") == " :face vomiting: "

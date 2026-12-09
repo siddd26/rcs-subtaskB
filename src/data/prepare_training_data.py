@@ -1,6 +1,45 @@
 """Join preprocessed model inputs to immutable split assignments."""
 
+from collections.abc import Callable, Mapping
+from typing import Any
+
 import pandas as pd
+
+from src.preprocessing.cleaning import clean_text
+
+
+def build_context_frame(
+    source_datasets: Mapping[str, pd.DataFrame],
+    dataset_config: Mapping[str, Any],
+    preprocess: Callable[[str, str], str],
+) -> pd.DataFrame:
+    """Return `language`, `source_id`, `context_text` from each video's title and description.
+
+    The task classifies comments using the video title and description as context.
+    Both are whitespace-cleaned, joined as "title | description" and passed through the
+    same model-text preprocessing as the comment (language of the comment's source).
+    """
+    identifier_column = dataset_config["columns"]["identifier"]
+    rows = []
+    for language, frame in source_datasets.items():
+        for row in frame.itertuples(index=False):
+            values = row._asdict()
+            parts = [
+                clean_text(values.get(column, "")) or ""
+                for column in ("yt_title", "yt_description")
+            ]
+            context = " | ".join(part for part in parts if part)
+            rows.append(
+                {
+                    "language": language,
+                    "source_id": str(values[identifier_column]),
+                    "context_text": preprocess(context, language) if context else "",
+                }
+            )
+    result = pd.DataFrame(rows, columns=["language", "source_id", "context_text"])
+    if result.duplicated(["language", "source_id"]).any():
+        raise ValueError("Source IDs must be unique within each language")
+    return result
 
 
 def attach_model_text(

@@ -17,7 +17,7 @@ OUTPUT_PATH = ROOT / "data" / "processed" / "multilingual_cleaned.csv"
 def main() -> None:
     config = load_dataset_config(CONFIG_PATH)
     sources = load_source_datasets(config, ROOT)
-    mapping = config["binary_label_mapping"]
+    mapping = config["label_mapping"]
     id_column = config["columns"]["identifier"]
     text_column = config["columns"]["text"]
     label_column = config["columns"]["hate_speech"]

@@ -24,7 +24,8 @@ def build_report(frame: pd.DataFrame) -> str:
         "# Dataset split report",
         "",
         "Splits are grouped by source title/description and identical cleaned comments, "
-        "then stratified by language and binary label.",
+        "then stratified by language and hate / not-hate (the full class label is too "
+        "sparse for Farsi). Labels: 0 NOT_HATE, 1 IMPLICIT_HATE, 2 EXPLICIT_HATE.",
         "",
         "| Split | Rows | Percent |",
         "|---|---:|---:|",
@@ -38,17 +39,16 @@ def build_report(frame: pd.DataFrame) -> str:
             "",
             "## Rows by split, language, and label",
             "",
-            "| Split | Language | NOT_HATE (0) | HATE (1) | Total |",
-            "|---|---|---:|---:|---:|",
+            "| Split | Language | NOT_HATE (0) | IMPLICIT_HATE (1) | EXPLICIT_HATE (2) | Total |",
+            "|---|---|---:|---:|---:|---:|",
         ]
     )
     for split in ("train", "validation", "test"):
         for language in sorted(frame["language"].unique()):
-            not_hate = int(counts.get((split, language, 0), 0))
-            hate = int(counts.get((split, language, 1), 0))
+            values = [int(counts.get((split, language, label), 0)) for label in (0, 1, 2)]
             lines.append(
-                f"| {split} | {language} | {not_hate} | {hate} "
-                f"| {not_hate + hate} |"
+                f"| {split} | {language} | {values[0]} | {values[1]} | {values[2]} "
+                f"| {sum(values)} |"
             )
 
     farsi_test = int(
@@ -58,13 +58,13 @@ def build_report(frame: pd.DataFrame) -> str:
         (
             (frame["language"] == "fa")
             & (frame["split"] == "test")
-            & (frame["label"] == 1)
+            & (frame["label"] > 0)
         ).sum()
     )
     lines.extend(
         [
             "",
-            f"Farsi test size is {farsi_test} rows, including {farsi_test_hate} HATE "
+            f"Farsi test size is {farsi_test} rows, including {farsi_test_hate} hateful "
             "examples; this is too small for a statistically reliable Farsi-only "
             "performance estimate.",
             "",

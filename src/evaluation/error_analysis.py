@@ -7,11 +7,14 @@ import numpy as np
 import pandas as pd
 
 
+from src.preprocessing.label_mapping import LABEL_IDS
+
+# Outcome subsets for the Subtask B classes: 0 NOT_HATE, 1 IMPLICIT_HATE, 2 EXPLICIT_HATE.
 _ERROR_CATEGORIES = {
-    "false_positives": (0, 1),
-    "false_negatives": (1, 0),
-    "correct_hate_predictions": (1, 1),
-    "correct_non_hate_predictions": (0, 0),
+    "missed_hate": lambda true, pred: (true > 0) & (pred == 0),
+    "false_alarms": lambda true, pred: (true == 0) & (pred > 0),
+    "hate_type_confusions": lambda true, pred: (true > 0) & (pred > 0) & (true != pred),
+    "correct_predictions": lambda true, pred: true == pred,
 }
 
 
@@ -36,10 +39,10 @@ def build_prediction_frame(
         raise ValueError("Prediction rows and labels must have equal lengths")
     if confidences is not None and len(frame) != len(confidences):
         raise ValueError("Prediction rows and confidences must have equal lengths")
-    if frame["label"].isna().any() or not set(frame["label"].astype(int)) <= {0, 1}:
-        raise ValueError("True labels must be binary (0 or 1)")
-    if not set(predicted_labels) <= {0, 1}:
-        raise ValueError("Predicted labels must be binary (0 or 1)")
+    if frame["label"].isna().any() or not set(frame["label"].astype(int)) <= set(LABEL_IDS):
+        raise ValueError(f"True labels must be in {list(LABEL_IDS)}")
+    if not set(predicted_labels) <= set(LABEL_IDS):
+        raise ValueError(f"Predicted labels must be in {list(LABEL_IDS)}")
 
     confidence_values = (
         list(confidences) if confidences is not None else [np.nan] * len(frame)
@@ -60,24 +63,23 @@ def build_prediction_frame(
 
 
 def categorize_predictions(predictions: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    """Return false-positive, false-negative, and correct-prediction subsets."""
+    """Return missed-hate, false-alarm, hate-type-confusion, and correct subsets."""
     required = {"true_label", "predicted_label"}
     missing_columns = required - set(predictions.columns)
     if missing_columns:
         raise ValueError(
             f"Prediction results are missing columns: {sorted(missing_columns)}"
         )
+    true = predictions["true_label"].astype(int)
+    pred = predictions["predicted_label"].astype(int)
     return {
-        name: predictions.loc[
-            (predictions["true_label"] == true_label)
-            & (predictions["predicted_label"] == predicted_label)
-        ].copy()
-        for name, (true_label, predicted_label) in _ERROR_CATEGORIES.items()
+        name: predictions.loc[select(true, pred)].copy()
+        for name, select in _ERROR_CATEGORIES.items()
     }
 
 
 def write_error_analysis(predictions: pd.DataFrame, output_directory: Path) -> None:
-    """Write all predictions and the four required outcome subsets."""
+    """Write all predictions and the four outcome subsets."""
     output_directory = Path(output_directory)
     output_directory.mkdir(parents=True, exist_ok=True)
     predictions.to_csv(

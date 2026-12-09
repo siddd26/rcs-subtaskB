@@ -44,7 +44,7 @@ def build_report(
     lines.extend(
         [
             "",
-            "## Binary label counts after configured mapping",
+            "## Class label counts after configured mapping",
             "",
             "| Label | Count |",
             "|---|---:|",
@@ -74,7 +74,7 @@ def build_report(
 def main() -> None:
     config = load_dataset_config(CONFIG_PATH)
     datasets = load_source_datasets(config, ROOT)
-    mapping = config["binary_label_mapping"]
+    mapping = config["label_mapping"]
     summaries = [
         validate_source_dataset(
             frame,
@@ -91,7 +91,7 @@ def main() -> None:
     COMBINED_PATH.parent.mkdir(parents=True, exist_ok=True)
     combined.to_csv(COMBINED_PATH, index=False, encoding="utf-8")
     print(f"Combined {len(combined)} rows -> {COMBINED_PATH}")
-    print(build_report(summaries, combined, config["binary_label_names"]))
+    print(build_report(summaries, combined, config["label_names"]))
 
 
 if __name__ == "__main__":

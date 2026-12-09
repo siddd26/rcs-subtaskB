@@ -14,10 +14,10 @@ def test_combine_datasets_emits_unified_schema_and_provenance():
             "hate_speech": "hate_speech",
         },
         "required_source_columns": ["StereoQueerEval_id", "yt_comment", "hate_speech"],
-        "binary_label_mapping": {
+        "label_mapping": {
             "no": 0,
-            "yes_explicit": 1,
             "yes_implicit": 1,
+            "yes_explicit": 2,
         },
     }
     sources = {
@@ -40,6 +40,6 @@ def test_combine_datasets_emits_unified_schema_and_provenance():
     result = combine_datasets(sources, config)
 
     assert list(result.columns) == ["text", "label", "language", "source_dataset"]
-    assert result["label"].tolist() == [0, 1, 1]
+    assert result["label"].tolist() == [0, 2, 1]
     assert result["language"].tolist() == ["en", "en", "fa"]
     assert result["source_dataset"].tolist() == ["source_en", "source_en", "source_fa"]
