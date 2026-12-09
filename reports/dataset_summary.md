@@ -27,7 +27,8 @@ All statistics below are computed from the current preprocessed dataset. Vocabul
 | Label | Rows | Percent |
 |---|---:|---:|
 | 0 | 3747 | 48.49% |
-| 1 | 3980 | 51.51% |
+| 1 | 1857 | 24.03% |
+| 2 | 2123 | 27.48% |
 
 ## Missing values by column
 
@@ -46,13 +47,17 @@ All statistics below are computed from the current preprocessed dataset. Vocabul
 | Language | Label | Rows | Percent within language |
 |---|---|---:|---:|
 | en | 0 | 1407 | 47.07% |
-| en | 1 | 1582 | 52.93% |
+| en | 1 | 772 | 25.83% |
+| en | 2 | 810 | 27.10% |
 | fa | 0 | 53 | 53.00% |
-| fa | 1 | 47 | 47.00% |
+| fa | 1 | 17 | 17.00% |
+| fa | 2 | 30 | 30.00% |
 | it | 0 | 1160 | 48.33% |
-| it | 1 | 1240 | 51.67% |
+| it | 1 | 581 | 24.21% |
+| it | 2 | 659 | 27.46% |
 | nl | 0 | 1127 | 50.36% |
-| nl | 1 | 1111 | 49.64% |
+| nl | 1 | 487 | 21.76% |
+| nl | 2 | 624 | 27.88% |
 
 ## Text length statistics
 
@@ -70,7 +75,8 @@ All statistics below are computed from the current preprocessed dataset. Vocabul
 | Label | Mean | Median | Min | Max |
 |---|---:|---:|---:|---:|
 | 0 | 157.81 | 91.00 | 4 | 3477 |
-| 1 | 141.53 | 83.00 | 4 | 2314 |
+| 1 | 122.27 | 72.00 | 4 | 1961 |
+| 2 | 158.38 | 95.00 | 4 | 2314 |
 
 ### Words by language
 
@@ -86,13 +92,17 @@ All statistics below are computed from the current preprocessed dataset. Vocabul
 | Language | Label | Mean characters | Median characters |
 |---|---|---:|---:|
 | en | 0 | 172.99 | 95.00 |
-| en | 1 | 149.34 | 87.50 |
+| en | 1 | 126.45 | 74.00 |
+| en | 2 | 171.15 | 101.00 |
 | fa | 0 | 136.70 | 92.00 |
-| fa | 1 | 107.51 | 88.00 |
+| fa | 1 | 96.76 | 89.00 |
+| fa | 2 | 113.60 | 85.50 |
 | it | 0 | 162.19 | 98.00 |
-| it | 1 | 131.12 | 78.00 |
+| it | 1 | 116.04 | 71.00 |
+| it | 2 | 144.41 | 87.00 |
 | nl | 0 | 135.36 | 84.00 |
-| nl | 1 | 143.48 | 84.00 |
+| nl | 1 | 123.97 | 71.00 |
+| nl | 2 | 158.71 | 96.00 |
 
 ## Most frequent terms by language
 
@@ -104,13 +114,17 @@ All statistics below are computed from the current preprocessed dataset. Vocabul
 ## Most frequent terms by language and label
 
 - `en`, label `0`: `the` (1527), `to` (1243), `and` (1158), `a` (1010), `i` (904), `is` (795), `of` (712), `you` (663), `in` (620), `it` (608)
-- `en`, label `1`: `the` (1521), `to` (1217), `a` (1126), `and` (1063), `is` (930), `you` (797), `of` (673), `in` (605), `it` (565), `that` (565)
+- `en`, label `1`: `the` (666), `to` (538), `a` (406), `and` (403), `is` (366), `you` (336), `in` (251), `of` (250), `i` (243), `it` (239)
+- `en`, label `2`: `the` (855), `a` (720), `to` (679), `and` (660), `is` (564), `you` (461), `of` (423), `in` (354), `that` (338), `it` (326)
 - `fa`, label `0`: `و` (49), `به` (28), `که` (27), `این` (25), `از` (24), `در` (17), `می` (16), `را` (11), `ایران` (9), `با` (9)
-- `fa`, label `1`: `و` (28), `که` (20), `این` (18), `از` (15), `به` (15), `هم` (14), `شما` (13), `با` (11), `رو` (10), `یه` (10)
+- `fa`, label `1`: `که` (9), `و` (9), `شما` (4), `به` (4), `با` (4), `این` (4), `کنید` (4), `هم` (3), `خاک` (3), `از` (3)
+- `fa`, label `2`: `و` (19), `این` (14), `از` (12), `که` (11), `هم` (11), `به` (11), `یه` (9), `شما` (9), `می` (8), `رو` (8)
 - `it`, label `0`: `che` (1060), `e` (886), `di` (788), `non` (761), `la` (576), `è` (556), `a` (472), `il` (452), `un` (429), `per` (378)
-- `it`, label `1`: `che` (775), `e` (761), `non` (709), `di` (708), `la` (520), `è` (446), `a` (441), `il` (412), `un` (398), `ma` (369)
+- `it`, label `1`: `che` (318), `di` (305), `non` (301), `e` (289), `la` (214), `un` (194), `a` (192), `è` (182), `il` (162), `ma` (157)
+- `it`, label `2`: `e` (472), `che` (457), `non` (408), `di` (403), `la` (306), `è` (264), `il` (250), `a` (249), `ma` (212), `un` (204)
 - `nl`, label `0`: `dat` (695), `ik` (647), `het` (637), `een` (630), `je` (630), `en` (623), `de` (566), `is` (562), `niet` (493), `zijn` (456)
-- `nl`, label `1`: `een` (783), `en` (692), `de` (687), `je` (650), `dat` (627), `het` (609), `is` (593), `niet` (476), `ik` (418), `in` (381)
+- `nl`, label `1`: `de` (284), `het` (258), `dat` (256), `een` (251), `en` (239), `je` (235), `is` (222), `niet` (191), `ik` (185), `in` (157)
+- `nl`, label `2`: `een` (532), `en` (453), `je` (415), `de` (403), `is` (371), `dat` (371), `het` (351), `niet` (285), `zijn` (241), `ik` (233)
 
 ## Data-quality and sarcasm-review indicators
 

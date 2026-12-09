@@ -59,7 +59,7 @@ def test_source_validation_rejects_unknown_labels():
         )
 
 
-def test_unified_validation_requires_binary_labels_and_schema():
+def test_unified_validation_requires_valid_labels_and_schema():
     valid = pd.DataFrame(
         {
             "text": ["comment"],
@@ -70,5 +70,6 @@ def test_unified_validation_requires_binary_labels_and_schema():
     )
     validate_unified_dataset(valid)
 
-    with pytest.raises(ValueError, match="non-binary"):
-        validate_unified_dataset(valid.assign(label=2))
+    validate_unified_dataset(valid.assign(label=2))
+    with pytest.raises(ValueError, match="invalid labels"):
+        validate_unified_dataset(valid.assign(label=3))

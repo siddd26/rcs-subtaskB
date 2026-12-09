@@ -10,34 +10,37 @@ from sklearn.metrics import (
     precision_recall_fscore_support,
 )
 
+from src.preprocessing.label_mapping import LABEL_IDS
+
 
 def classification_metrics(
     true_labels: Sequence[int],
     predicted_labels: Sequence[int],
 ) -> dict[str, Any]:
-    """Calculate binary metrics with hate speech (1) as the positive class."""
+    """Calculate multiclass metrics; macro scores average over all classes."""
     if len(true_labels) == 0:
         raise ValueError("Cannot calculate metrics for an empty label sequence")
     if len(true_labels) != len(predicted_labels):
         raise ValueError("True and predicted labels must have equal lengths")
-    if not set(true_labels) <= {0, 1} or not set(predicted_labels) <= {0, 1}:
-        raise ValueError("Evaluation labels must be binary (0 or 1)")
+    labels = list(LABEL_IDS)
+    if not set(true_labels) <= set(labels) or not set(predicted_labels) <= set(labels):
+        raise ValueError(f"Evaluation labels must be in {labels}")
 
     precision, recall, f1, support = precision_recall_fscore_support(
         true_labels,
         predicted_labels,
-        labels=[0, 1],
+        labels=labels,
         zero_division=0,
     )
-    confusion = confusion_matrix(true_labels, predicted_labels, labels=[0, 1])
+    confusion = confusion_matrix(true_labels, predicted_labels, labels=labels)
     results: dict[str, Any] = {
         "accuracy": float(accuracy_score(true_labels, predicted_labels)),
-        "precision": float(precision[1]),
-        "recall": float(recall[1]),
+        "macro_precision": float(np.mean(precision)),
+        "macro_recall": float(np.mean(recall)),
         "macro_f1": float(np.mean(f1)),
         "confusion_matrix": confusion.tolist(),
     }
-    for label, index in ((0, 0), (1, 1)):
+    for index, label in enumerate(labels):
         results[f"precision_class_{label}"] = float(precision[index])
         results[f"recall_class_{label}"] = float(recall[index])
         results[f"f1_class_{label}"] = float(f1[index])

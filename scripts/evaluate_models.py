@@ -77,6 +77,14 @@ def _metric_rows(
     return rows
 
 
+CLASS_NAMES = ((0, "NOT_HATE"), (1, "IMPLICIT_HATE"), (2, "EXPLICIT_HATE"))
+SUPPORT_COLUMNS = [f"support_class_{label}" for label, _ in CLASS_NAMES]
+
+
+def _rows(values: Any) -> int:
+    return int(sum(int(values[column]) for column in SUPPORT_COLUMNS))
+
+
 def build_evaluation_report(
     model_name: str,
     validation_macro_f1: float,
@@ -88,13 +96,10 @@ def build_evaluation_report(
     validation_languages = validation_results.loc[
         validation_results["language"] != "overall"
     ].copy()
-    validation_languages["rows"] = (
-        validation_languages["support_class_0"]
-        + validation_languages["support_class_1"]
-    )
+    validation_languages["rows"] = validation_languages[SUPPORT_COLUMNS].sum(axis=1)
     farsi_validation_support = validation_languages.loc[
         validation_languages["language"] == "fa",
-        ["support_class_0", "support_class_1"],
+        SUPPORT_COLUMNS,
     ].drop_duplicates()
     if len(farsi_validation_support) > 1:
         raise ValueError("Farsi validation support differs between baseline models")
@@ -106,15 +111,16 @@ def build_evaluation_report(
     if farsi_test is None:
         farsi_limitation = "No Farsi test subset is present in this evaluation."
     else:
-        farsi_test_rows = farsi_test["support_class_0"] + farsi_test["support_class_1"]
+        counts = ", ".join(
+            f"{farsi_test[f'support_class_{label}']} {name}" for label, name in CLASS_NAMES
+        )
         farsi_limitation = (
-            f"The Farsi test subset has only {farsi_test_rows} comments "
-            f"({farsi_test['support_class_0']} NOT_HATE and "
-            f"{farsi_test['support_class_1']} HATE); its score is highly uncertain "
+            f"The Farsi test subset has only {_rows(farsi_test)} comments "
+            f"({counts}); its score is highly uncertain "
             "and is not reliable standalone evidence of Farsi performance."
         )
     lines = [
-        "# Traditional baseline results",
+        "# Traditional baseline results (Subtask B, multiclass)",
         "",
         "Six CPU TF-IDF baselines were fit on the training split and compared on "
         "validation data. Macro-F1 is the primary comparison metric and model "
@@ -123,12 +129,12 @@ def build_evaluation_report(
         "candidate evaluated once on the held-out test split. The test split was "
         "not used for fitting or model selection.",
         "",
-        "HATE precision, recall, and F1 use HATE (label 1) as the positive class. "
-        "Macro-F1 is the unweighted mean of the NOT_HATE and HATE F1 scores.",
+        "Classes: 0 NOT_HATE, 1 IMPLICIT_HATE, 2 EXPLICIT_HATE. Macro-F1, macro "
+        "precision and macro recall are unweighted means over the classes.",
         "",
         "## Validation comparison",
         "",
-        "| Model | TF-IDF features | Macro-F1 | Accuracy | HATE precision | HATE recall |",
+        "| Model | TF-IDF features | Macro-F1 | Accuracy | Macro precision | Macro recall |",
         "|---|---|---:|---:|---:|---:|",
     ]
     validation_overall = validation_results.loc[
@@ -139,15 +145,16 @@ def build_evaluation_report(
         "linear_svm": "Linear SVM",
         "complement_nb": "Complement Naive Bayes",
     }
+    feature_labels = {
+        "word": "Word unigrams/bigrams",
+        "character": "Character 3-5-grams",
+    }
     for row in validation_overall.itertuples(index=False):
         base_name, feature_name = row.model.rsplit("_", maxsplit=1)
-        feature_label = {
-            "word": "Word unigrams/bigrams",
-            "character": "Character 3-5-grams",
-        }[feature_name]
         lines.append(
-            f"| {model_names[base_name]} | {feature_label} | {row.macro_f1:.4f} "
-            f"| {row.accuracy:.4f} | {row.precision:.4f} | {row.recall:.4f} |"
+            f"| {model_names[base_name]} | {feature_labels[feature_name]} "
+            f"| {row.macro_f1:.4f} | {row.accuracy:.4f} "
+            f"| {row.macro_precision:.4f} | {row.macro_recall:.4f} |"
         )
     lines.extend(
         [
@@ -158,8 +165,9 @@ def build_evaluation_report(
             "",
             "## Per-language validation metrics",
             "",
-            "| Language | Model | Rows | Macro-F1 | NOT_HATE F1 | HATE F1 | Accuracy | HATE precision | HATE recall |",
-            "|---|---|---:|---:|---:|---:|---:|---:|---:|",
+            "| Language | Model | Rows | Macro-F1 | NOT_HATE F1 | IMPLICIT_HATE F1 "
+            "| EXPLICIT_HATE F1 | Accuracy |",
+            "|---|---|---:|---:|---:|---:|---:|---:|",
         ]
     )
     validation_languages = validation_languages.sort_values(
@@ -171,24 +179,23 @@ def build_evaluation_report(
         lines.append(
             f"| {row.language} | {model_names[base_name]} "
             f"({feature_name}) | {row.rows} | {row.macro_f1:.4f} "
-            f"| {row.f1_class_0:.4f} | {row.f1_class_1:.4f} "
-            f"| {row.accuracy:.4f} | {row.precision:.4f} | {row.recall:.4f} |"
+            f"| {row.f1_class_0:.4f} | {row.f1_class_1:.4f} | {row.f1_class_2:.4f} "
+            f"| {row.accuracy:.4f} |"
         )
     lines.extend(
         [
             "",
             "## Held-out test metrics",
             "",
-            "| Language | Rows | Macro-F1 | Accuracy | HATE precision | HATE recall |",
+            "| Language | Rows | Macro-F1 | Accuracy | Macro precision | Macro recall |",
             "|---|---:|---:|---:|---:|---:|",
         ]
     )
     for language, values in metrics.items():
-        rows = values["support_class_0"] + values["support_class_1"]
         lines.append(
-            f"| {language} | {rows} | {values['macro_f1']:.4f} "
-            f"| {values['accuracy']:.4f} | {values['precision']:.4f} "
-            f"| {values['recall']:.4f} |"
+            f"| {language} | {_rows(values)} | {values['macro_f1']:.4f} "
+            f"| {values['accuracy']:.4f} | {values['macro_precision']:.4f} "
+            f"| {values['macro_recall']:.4f} |"
         )
     lines.extend(
         [
@@ -200,7 +207,7 @@ def build_evaluation_report(
         ]
     )
     for language, values in metrics.items():
-        for label, class_name in ((0, "NOT_HATE"), (1, "HATE")):
+        for label, class_name in CLASS_NAMES:
             lines.append(
                 f"| {language} | {class_name} "
                 f"| {values[f'f1_class_{label}']:.4f} "
@@ -214,30 +221,30 @@ def build_evaluation_report(
             "## Held-out test confusion matrices",
             "",
             "Rows are true labels and columns are predicted labels, ordered "
-            "NOT_HATE then HATE.",
+            "NOT_HATE, IMPLICIT_HATE, EXPLICIT_HATE.",
             "",
-            "| Language | True negatives | False positives | False negatives | True positives |",
-            "|---|---:|---:|---:|---:|",
+            "| Language | True class | Pred NOT_HATE | Pred IMPLICIT_HATE | Pred EXPLICIT_HATE |",
+            "|---|---|---:|---:|---:|",
         ]
     )
     for language, values in metrics.items():
         confusion = values["confusion_matrix"]
-        lines.append(
-            f"| {language} | {confusion[0][0]} | {confusion[0][1]} "
-            f"| {confusion[1][0]} | {confusion[1][1]} |"
-        )
+        for label, class_name in CLASS_NAMES:
+            row = confusion[label]
+            lines.append(
+                f"| {language} | {class_name} | {row[0]} | {row[1]} | {row[2]} |"
+            )
     lines.extend(
         [
             "",
             "## Interpretation and limitations",
             "",
-            f"The overall test set contains "
-            f"{overall['support_class_0'] + overall['support_class_1']} comments.",
+            f"The overall test set contains {_rows(overall)} comments.",
             farsi_limitation,
             "",
             "These results describe this dataset partition and do not establish "
             "generalization to other datasets or sarcasm detection as a capability. "
-            "Sarcasm, irony, emoji, informal spelling, abbreviations, and indirect "
+            "Sarcasm, irony, emoji, informal spelling, abbreviations, and implicit "
             "hate speech remain appropriate targets for qualitative error review.",
             "",
         ]

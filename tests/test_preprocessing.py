@@ -72,3 +72,43 @@ def test_unsupported_language_and_invalid_options_are_reported():
             "en",
             {"repeated_character_reduction": True, "max_repeated_characters": 0},
         )
+
+
+PROJECT_SETTINGS = {
+    "ftfy_repair": True,
+    "unicode_form": "NFKC",
+    "whitespace_normalization": True,
+    "normalize_urls": True,
+    "normalize_mentions": True,
+    "emoji_mode": "demojize",
+    "repeated_character_reduction": True,
+    "max_repeated_characters": 2,
+    "repeated_punctuation_reduction": True,
+    "normalize_persian_characters": True,
+    "remove_invisible_characters": True,
+}
+
+
+def test_project_settings_handle_emoji_elongation_and_numbers():
+    result = preprocess_text(
+        "Sooooo gross\U0001f92e\U0001f92e\U0001f92e in 2000!!!!! \u2026",
+        "en",
+        PROJECT_SETTINGS,
+    )
+
+    assert result == "Soo gross :face vomiting: :face vomiting: in 2000!! ..."
+
+
+def test_project_settings_keep_persian_zwnj_and_drop_emoji_joiners():
+    flag = "\U0001f3f3\ufe0f\u200d\U0001f308"
+    result = preprocess_text("\u064a\u200c\u0647\u0627 " + flag, "fa", PROJECT_SETTINGS)
+
+    assert result == "\u06cc\u200c\u0647\u0627 :rainbow flag:"
+    assert "\u200d" not in result and "\ufe0f" not in result
+
+
+def test_long_dot_runs_become_a_single_ellipsis():
+    settings = {"repeated_punctuation_reduction": True}
+
+    assert preprocess_text("wait......", "nl", settings) == "wait..."
+    assert preprocess_text("wait...", "nl", settings) == "wait..."

@@ -40,16 +40,21 @@ def test_build_experiments_creates_word_and_character_baselines():
     )
 
 
-def test_metrics_report_hate_as_positive_and_per_class_scores():
-    metrics = classification_metrics([0, 0, 1, 1], [0, 1, 1, 0])
+def test_metrics_report_three_class_macro_and_per_class_scores():
+    metrics = classification_metrics([0, 0, 1, 1, 2, 2], [0, 1, 1, 2, 2, 0])
 
     assert metrics["accuracy"] == 0.5
-    assert metrics["precision"] == 0.5
-    assert metrics["recall"] == 0.5
-    assert metrics["macro_f1"] == 0.5
-    assert metrics["confusion_matrix"] == [[1, 1], [1, 1]]
-    assert metrics["support_class_0"] == 2
-    assert metrics["support_class_1"] == 2
+    assert metrics["macro_precision"] == pytest.approx(0.5)
+    assert metrics["macro_recall"] == pytest.approx(0.5)
+    assert metrics["macro_f1"] == pytest.approx(0.5)
+    assert metrics["confusion_matrix"] == [[1, 1, 0], [0, 1, 1], [1, 0, 1]]
+    for label in (0, 1, 2):
+        assert metrics[f"support_class_{label}"] == 2
+
+
+def test_metrics_reject_labels_outside_three_classes():
+    with pytest.raises(ValueError, match="must be in"):
+        classification_metrics([0, 3], [0, 1])
 
 
 def test_metrics_by_language_rejects_misaligned_predictions():

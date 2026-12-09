@@ -4,15 +4,15 @@ import pytest
 from src.preprocessing.label_mapping import map_hate_speech_labels
 
 
-MAPPING = {"no": 0, "yes_explicit": 1, "yes_implicit": 1}
+MAPPING = {"no": 0, "yes_implicit": 1, "yes_explicit": 2}
 
 
-def test_maps_hate_speech_categories_to_binary_values():
+def test_maps_hate_speech_categories_to_three_classes():
     labels = pd.Series(["no", "yes_explicit", "yes_implicit"])
 
     result = map_hate_speech_labels(labels, MAPPING)
 
-    assert result.tolist() == [0, 1, 1]
+    assert result.tolist() == [0, 2, 1]
     assert str(result.dtype) == "int8"
 
 
@@ -21,6 +21,6 @@ def test_rejects_unmapped_source_label():
         map_hate_speech_labels(pd.Series(["maybe"]), MAPPING)
 
 
-def test_rejects_non_binary_mapping_target():
-    with pytest.raises(ValueError, match="only 0 or 1"):
-        map_hate_speech_labels(pd.Series(["yes"]), {"yes": 2})
+def test_rejects_out_of_range_mapping_target():
+    with pytest.raises(ValueError, match="must produce only"):
+        map_hate_speech_labels(pd.Series(["yes"]), {"yes": 3})

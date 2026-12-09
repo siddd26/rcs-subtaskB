@@ -21,31 +21,35 @@ def test_evaluation_report_contains_structured_metrics_and_dynamic_support():
                 "model": "logistic_regression_character",
                 "language": "overall",
                 "accuracy": 0.7,
-                "precision": 0.7,
-                "recall": 0.8,
+                "macro_precision": 0.7,
+                "macro_recall": 0.8,
                 "macro_f1": 0.72,
                 "f1_class_0": 0.7,
                 "f1_class_1": 0.74,
+                "f1_class_2": 0.71,
                 "support_class_0": 8,
-                "support_class_1": 7,
+                "support_class_1": 4,
+                "support_class_2": 3,
             },
             {
                 "model": "logistic_regression_character",
                 "language": "fa",
                 "accuracy": 0.6,
-                "precision": 0.6,
-                "recall": 0.7,
+                "macro_precision": 0.6,
+                "macro_recall": 0.7,
                 "macro_f1": 0.58,
                 "f1_class_0": 0.5,
                 "f1_class_1": 0.66,
+                "f1_class_2": 0.6,
                 "support_class_0": 2,
-                "support_class_1": 3,
+                "support_class_1": 1,
+                "support_class_2": 2,
             },
         ]
     )
     metrics = {
-        "overall": classification_metrics([0, 0, 1, 1], [0, 1, 1, 0]),
-        "fa": classification_metrics([0, 1], [0, 1]),
+        "overall": classification_metrics([0, 0, 1, 2], [0, 1, 1, 0]),
+        "fa": classification_metrics([0, 2], [0, 2]),
     }
 
     report = build_evaluation_report(
@@ -61,12 +65,13 @@ def test_evaluation_report_contains_structured_metrics_and_dynamic_support():
     assert "## Held-out test confusion matrices" in report
     assert "| TF-IDF features | Macro-F1 | Accuracy |" in report
     assert (
-        "| Language | Model | Rows | Macro-F1 | NOT_HATE F1 | HATE F1 |"
-        in report
+        "| Language | Model | Rows | Macro-F1 | NOT_HATE F1 | IMPLICIT_HATE F1 "
+        "| EXPLICIT_HATE F1 | Accuracy |" in report
     )
     assert "Farsi has 5 validation comments" in report
     assert "Farsi test subset has only 2 comments" in report
-    assert "| fa | 1 | 0 | 0 | 1 |" in report
+    assert "Farsi test subset has only 2 comments (1 NOT_HATE, 0 IMPLICIT_HATE, 1 EXPLICIT_HATE)" in report
+    assert "| fa | EXPLICIT_HATE | 0 | 0 | 1 |" in report
 
 
 def test_model_selection_uses_overall_validation_macro_f1_only():
@@ -114,29 +119,29 @@ def test_prediction_confidence_uses_maximum_class_probability():
 def test_error_analysis_keeps_original_processed_text_and_all_outcomes():
     frame = pd.DataFrame(
         {
-            "text": ["raw  one", "raw two", "raw three", "raw four"],
-            "model_text": ["clean one", "clean two", "clean three", "clean four"],
-            "label": [0, 1, 1, 0],
-            "language": ["en", "fa", "it", "nl"],
-            "source_dataset": ["en_train", "fa_dev", "it_train", "nl_train"],
-            "source_id": ["1", "2", "3", "4"],
+            "text": ["raw  one", "raw two", "raw three", "raw four", "raw five"],
+            "model_text": ["clean one", "clean two", "clean three", "clean four", "clean five"],
+            "label": [0, 1, 2, 2, 0],
+            "language": ["en", "fa", "it", "nl", "en"],
+            "source_dataset": ["en_train", "fa_dev", "it_train", "nl_train", "en_train"],
+            "source_id": ["1", "2", "3", "4", "5"],
         }
     )
 
     predictions = build_prediction_frame(
         frame,
-        [1, 0, 1, 0],
-        [0.8, 0.7, 0.9, 0.95],
+        [1, 0, 1, 2, 0],
+        [0.8, 0.7, 0.9, 0.95, 0.6],
     )
     categories = categorize_predictions(predictions)
 
     assert predictions["original_text"].tolist() == frame["text"].tolist()
     assert predictions["processed_text"].tolist() == frame["model_text"].tolist()
-    assert len(categories["false_positives"]) == 1
-    assert len(categories["false_negatives"]) == 1
-    assert len(categories["correct_hate_predictions"]) == 1
-    assert len(categories["correct_non_hate_predictions"]) == 1
-    assert categories["false_positives"]["prediction_confidence"].iloc[0] == 0.8
+    assert len(categories["false_alarms"]) == 1
+    assert len(categories["missed_hate"]) == 1
+    assert len(categories["hate_type_confusions"]) == 1
+    assert len(categories["correct_predictions"]) == 2
+    assert categories["false_alarms"]["prediction_confidence"].iloc[0] == 0.8
 
 
 def test_prediction_frame_rejects_misaligned_confidence():
