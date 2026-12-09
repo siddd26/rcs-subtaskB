@@ -1,8 +1,8 @@
 """Rebuild `multilingual_colab.csv` on Kaggle from the raw StereoQueerEval TSVs.
 
-Runs the project's own pipeline (inspect -> clean -> preprocess -> split -> export) in an
-isolated virtual environment with the pinned library versions from requirements.txt,
-so the Kaggle GPU image's packages are left untouched. The result is compared with the
+Runs the project's own pipeline (inspect -> clean -> preprocess -> split -> export) with
+the pinned library versions installed into a separate folder that is put first on
+PYTHONPATH, so the Kaggle GPU image's own packages are left untouched. The result is compared with the
 checksum of the locally generated export; any difference stops the notebook.
 
 Usage (from a clone of this repository):
@@ -48,7 +48,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--raw-dir", default="/kaggle/input")
     parser.add_argument("--expected", required=True, help="md5 of the local export (LF newlines)")
-    parser.add_argument("--venv", default="/tmp/pipeline-venv")
+    parser.add_argument("--packages", default="/tmp/pipeline-packages")
     args = parser.parse_args()
 
     target = ROOT / "StereoQueerEval_training"
@@ -63,19 +63,21 @@ def main() -> None:
             raise ValueError(f"{name}: checksum {actual} does not match the original release")
     print("raw TSVs: 4 files, checksums match the original release", flush=True)
 
-    venv_python = Path(args.venv) / "bin" / "python"
-    if not venv_python.exists():
-        subprocess.run([sys.executable, "-m", "venv", args.venv], check=True)
+    packages = Path(args.packages)
+    if not (packages / "pandas").exists():
         subprocess.run(
-            [str(venv_python), "-m", "pip", "install", "-q", *PIPELINE_PACKAGES], check=True
+            [sys.executable, "-m", "pip", "install", "-q", "--target", str(packages),
+             *PIPELINE_PACKAGES],
+            check=True,
         )
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(packages), str(ROOT)])}
     for stage in STAGES:
         subprocess.run(
-            [str(venv_python), "-m", f"scripts.{stage}"],
+            [sys.executable, "-m", f"scripts.{stage}"],
             cwd=ROOT,
             check=True,
             stdout=subprocess.DEVNULL,
-            env={**os.environ, "PYTHONPATH": str(ROOT)},
+            env=env,
         )
         print(f"ran scripts.{stage}", flush=True)
 
