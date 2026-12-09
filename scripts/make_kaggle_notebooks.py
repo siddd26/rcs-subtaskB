@@ -19,7 +19,7 @@ NOTEBOOK_DIR = ROOT / "notebooks" / "kaggle"
 
 REPO = "https://github.com/siddd26/rcs-subtaskB.git"
 # Commit used for the data build; its scripts/hf_benchmark.py equals the embedded code.
-COMMIT = "f1d6e36da0f93708688d4d8ebf0572c6fd6329be"
+COMMIT = "e88bff03a698061cbd27287e1a7e0b53e17d1a31"
 EXPORT_MD5 = "c15e8724c47f9f147a9ef92930d6a97d"
 # notebook name -> (model, USE_CONTEXT, description of the input)
 VARIANTS = {

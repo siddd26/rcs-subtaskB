@@ -219,11 +219,11 @@ Training time covers fine-tuning plus validation and test prediction, as recorde
 
 | Kaggle notebook | Input | Kaggle version | Repository commit | Training time | Total run time | Best epoch | Saved model |
 |---|---|---|---|---:|---:|---:|---:|
-| `rcs-subtaskB-01-xlm-roberta-base` | comment | 4 | `1e533fb` | 5.6 min | ~11.2 min | 4 | 1.13 GB |
-| `rcs-subtaskB-02-twitter-xlm-roberta-base` | comment | 6 | `1e533fb` | 5.9 min | ~11.9 min | 4 | 1.13 GB |
-| `rcs-subtaskB-03-mdeberta-v3-base` | comment | 7 | `1e533fb` | 17.1 min | ~22.8 min | 4 | 1.13 GB |
-| `rcs-subtaskB-04-xlm-roberta-large` | comment | 2 | `1e533fb` | 13.9 min | ~19.7 min | 4 | 2.26 GB |
-| `rcs-subtaskB-05-mdeberta-v3-base-context` | comment + video context | 3 | `1e533fb` | 38.8 min | ~44.7 min | 3 | 1.13 GB |
+| `rcs-subtaskB-01-xlm-roberta-base` | comment | 4 | `5140879` | 5.6 min | ~11.2 min | 4 | 1.13 GB |
+| `rcs-subtaskB-02-twitter-xlm-roberta-base` | comment | 6 | `5140879` | 5.9 min | ~11.9 min | 4 | 1.13 GB |
+| `rcs-subtaskB-03-mdeberta-v3-base` | comment | 7 | `5140879` | 17.1 min | ~22.8 min | 4 | 1.13 GB |
+| `rcs-subtaskB-04-xlm-roberta-large` | comment | 2 | `5140879` | 13.9 min | ~19.7 min | 4 | 2.26 GB |
+| `rcs-subtaskB-05-mdeberta-v3-base-context` | comment + video context | 3 | `5140879` | 38.8 min | ~44.7 min | 3 | 1.13 GB |
 
 ### Evaluation metrics
 
