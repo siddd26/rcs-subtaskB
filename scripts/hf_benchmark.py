@@ -17,7 +17,10 @@ Outputs (written to /kaggle/working/outputs):
 - history_<model>.csv         per-epoch training loss and validation metrics
 - predictions_<model>.csv     validation and test predictions with class probabilities
 - run_info.json               environment, hyperparameters, timings
-Model weights are not saved, to keep the output small.
+
+The selected checkpoint is saved separately, with its tokenizer, to
+/kaggle/working/models/<model>[_context]/ (Hugging Face format, safetensors) plus
+inference_config.json describing the labels and input. SAVE_MODEL=0 skips this.
 """
 
 import gc
@@ -48,6 +51,7 @@ CONTEXT_MAX_LENGTH = 384
 TEXT_COLUMN = "model_text"
 CONTEXT_COLUMN = "context_text"
 OUTPUT_DIR = "/kaggle/working/outputs"
+MODEL_DIR = "/kaggle/working/models"
 LABEL_NAMES = ["NOT_HATE", "IMPLICIT_HATE", "EXPLICIT_HATE"]
 LABELS = list(range(len(LABEL_NAMES)))
 
@@ -175,6 +179,40 @@ def load_tokenizer(name):
         return AutoTokenizer.from_pretrained(name, use_fast=False)
 
 
+def save_model_enabled():
+    value = globals().get("SAVE_MODEL", os.environ.get("SAVE_MODEL", "1"))
+    return str(value).strip().lower() not in {"0", "false", "no"}
+
+
+def save_model(model, tokenizer, name, best_epoch, best_f1):
+    """Write the selected checkpoint and its tokenizer to MODEL_DIR/<model>[_context]."""
+    run_name = name.split("/")[-1] + ("_context" if use_context() else "")
+    target = os.path.join(MODEL_DIR, run_name)
+    os.makedirs(target, exist_ok=True)
+    model.save_pretrained(target, safe_serialization=True)
+    tokenizer.save_pretrained(target)
+    with open(os.path.join(target, "inference_config.json"), "w", encoding="utf-8") as handle:
+        json.dump(
+            {
+                "base_model": name,
+                "labels": dict(enumerate(LABEL_NAMES)),
+                "input_column": TEXT_COLUMN,
+                "context_column": CONTEXT_COLUMN if use_context() else None,
+                "max_length": CONTEXT_MAX_LENGTH if use_context() else MAX_LENGTH,
+                "truncation": "longest_first" if use_context() else True,
+                "preprocessing": "configs/preprocessing.yaml (model_text column)",
+                "selected_epoch": best_epoch,
+                "validation_macro_f1": best_f1,
+            },
+            handle,
+            indent=2,
+        )
+    size = sum(
+        os.path.getsize(os.path.join(root, f)) for root, _, files in os.walk(target) for f in files
+    )
+    print(f"saved model to {target} ({size / 1e9:.2f} GB)", flush=True)
+
+
 def run_model(spec, frames, device):
     name, lr, batch_size, accumulation, epochs, use_fp16 = spec
     short = name.split("/")[-1]
@@ -270,6 +308,8 @@ def run_model(spec, frames, device):
 
     pd.DataFrame(history).to_csv(f"{OUTPUT_DIR}/history_{short}.csv", index=False)
     model.load_state_dict(best_state)
+    if save_model_enabled():
+        save_model(model, tokenizer, name, best_epoch, best_f1)
 
     per_language_rows = []
     split_metrics = {}

@@ -1,18 +1,18 @@
 datasets:
   en:
-    path: StereoQueerEval_training/StereoQueerEval_EN_training.tsv
+    path: data/raw/english/StereoQueerEval_EN_training.tsv
     format: tsv
     split: train
   it:
-    path: StereoQueerEval_training/StereoQueerEval_IT_training.tsv
+    path: data/raw/italian/StereoQueerEval_IT_training.tsv
     format: tsv
     split: train
   nl:
-    path: StereoQueerEval_training/StereoQueerEval_NL_training.tsv
+    path: data/raw/dutch/StereoQueerEval_NL_training.tsv
     format: tsv
     split: train
   fa:
-    path: StereoQueerEval_training/StereoQueerEval_FA_development.tsv
+    path: data/raw/farsi/StereoQueerEval_FA_development.tsv
     format: tsv
     split: development
 

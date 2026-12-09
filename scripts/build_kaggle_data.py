@@ -6,7 +6,7 @@ PYTHONPATH, so the Kaggle GPU image's own packages are left untouched. The resul
 checksum of the locally generated export; any difference stops the notebook.
 
 Usage (from a clone of this repository):
-    python kaggle/hf_benchmark/build_data.py --raw-dir /kaggle/input/... --expected <md5>
+    python scripts/build_kaggle_data.py --raw-dir /kaggle/input/... --expected <md5>
 """
 
 import argparse
@@ -18,12 +18,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
+# file name -> (folder under data/raw, md5 of the original release)
 RAW_FILES = {
-    "StereoQueerEval_EN_training.tsv": "56228e2ac988d4771bdb88a71b3f9325",
-    "StereoQueerEval_IT_training.tsv": "76d75f0310fa369efd67bbc1d1d59b5f",
-    "StereoQueerEval_NL_training.tsv": "e8e05792c0f8eae73966264165d5c917",
-    "StereoQueerEval_FA_development.tsv": "31db0cedbba3f1bea57bf34bc59ed2a8",
+    "StereoQueerEval_EN_training.tsv": ("english", "56228e2ac988d4771bdb88a71b3f9325"),
+    "StereoQueerEval_IT_training.tsv": ("italian", "76d75f0310fa369efd67bbc1d1d59b5f"),
+    "StereoQueerEval_NL_training.tsv": ("dutch", "e8e05792c0f8eae73966264165d5c917"),
+    "StereoQueerEval_FA_development.tsv": ("farsi", "31db0cedbba3f1bea57bf34bc59ed2a8"),
 }
 PIPELINE_PACKAGES = [
     "pandas==2.3.3",
@@ -51,9 +52,9 @@ def main() -> None:
     parser.add_argument("--packages", default="/tmp/pipeline-packages")
     args = parser.parse_args()
 
-    target = ROOT / "StereoQueerEval_training"
-    target.mkdir(exist_ok=True)
-    for name, expected in RAW_FILES.items():
+    for name, (folder, expected) in RAW_FILES.items():
+        target = ROOT / "data" / "raw" / folder
+        target.mkdir(parents=True, exist_ok=True)
         matches = glob.glob(f"{args.raw_dir}/**/{name}", recursive=True)
         if not matches:
             raise FileNotFoundError(f"{name} not found under {args.raw_dir}")
