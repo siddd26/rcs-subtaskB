@@ -23,11 +23,11 @@ COMMIT = "f1d6e36da0f93708688d4d8ebf0572c6fd6329be"
 EXPORT_MD5 = "c15e8724c47f9f147a9ef92930d6a97d"
 # notebook name -> (model, USE_CONTEXT, description of the input)
 VARIANTS = {
-    "xlm-roberta-base": ("FacebookAI/xlm-roberta-base", 0, "comment only"),
-    "twitter-xlm-roberta-base": ("cardiffnlp/twitter-xlm-roberta-base", 0, "comment only"),
-    "mdeberta-v3-base": ("microsoft/mdeberta-v3-base", 0, "comment only"),
-    "xlm-roberta-large": ("FacebookAI/xlm-roberta-large", 0, "comment only"),
-    "mdeberta-v3-base_context": (
+    "01-xlm-roberta-base": ("FacebookAI/xlm-roberta-base", 0, "comment only"),
+    "02-twitter-xlm-roberta-base": ("cardiffnlp/twitter-xlm-roberta-base", 0, "comment only"),
+    "03-mdeberta-v3-base": ("microsoft/mdeberta-v3-base", 0, "comment only"),
+    "04-xlm-roberta-large": ("FacebookAI/xlm-roberta-large", 0, "comment only"),
+    "05-mdeberta-v3-base_context": (
         "microsoft/mdeberta-v3-base", 1, "comment + video title/description"
     ),
 }
